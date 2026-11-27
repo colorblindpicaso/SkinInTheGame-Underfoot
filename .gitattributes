@@ -1,0 +1,17 @@
+# Normalize line endings for text files
+* text=auto
+
+# Binary files: never touch their bytes
+*.dll binary
+*.pdb binary
+*.esp binary
+*.esm binary
+*.esl binary
+*.ba2 binary
+*.pex binary
+*.nif binary
+*.dds binary
+*.png binary
+*.jpg binary
+*.7z binary
+*.zip binary
