@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "skininthegame-underfoot",
+  "version-semver": "0.1.0",
+  "description": "Skin in the Game: Underfoot, the ground plugin for Fallout 4 next-gen",
+  "supports": "windows & x64",
+  "dependencies": [
+    "rapidcsv",
+    "rsm-mmio",
+    "spdlog"
+  ],
+  "builtin-baseline": "4cfabe769eaceb209ea37267e8c50c43b86a4a7b"
+}

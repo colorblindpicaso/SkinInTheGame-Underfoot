@@ -1,0 +1,10 @@
+#pragma once
+
+// Made by CMake from cmake/Plugin.h.in at configure time: change the values in CMakeLists.txt,
+// not here.
+namespace Plugin
+{
+	inline constexpr auto NAME = "@PLUGIN_NAME@";
+	inline constexpr auto AUTHOR = "@PLUGIN_AUTHOR@";
+	inline constexpr REL::Version VERSION{ @PROJECT_VERSION_MAJOR@, @PROJECT_VERSION_MINOR@, @PROJECT_VERSION_PATCH@, 0 };
+}

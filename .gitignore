@@ -34,3 +34,7 @@ vcpkg_installed/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# The build workflow's vcpkg caches and the mod archive it lays out
+/b/
+/package/
