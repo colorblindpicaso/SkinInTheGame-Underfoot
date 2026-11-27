@@ -8,7 +8,12 @@
 
 #include <spdlog/sinks/basic_file_sink.h>
 
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstring>
 #include <filesystem>
+#include <format>
 #include <memory>
 #include <optional>
 #include <string>

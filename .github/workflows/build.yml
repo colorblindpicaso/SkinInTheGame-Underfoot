@@ -26,6 +26,10 @@ jobs:
       VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/b/vcpkg_binary_cache,readwrite"
       VCPKG_DOWNLOADS: ${{ github.workspace }}/b/vcpkg_downloads
       VCPKG_FORCE_SYSTEM_BINARIES: "1"
+      # The vcpkg tool and its scripts: release 2026.10.16. The ports' versions still come from
+      # vcpkg.json's builtin-baseline. The baseline's own scripts, from 2023, fetch an msys2
+      # pkgconf that the mirrors no longer carry (run 46064728129).
+      VCPKG_TOOL_COMMIT: 9eec002df1cd109f8f104cd966a763daf9751489
     steps:
       - name: Check out, with the library
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,20 +53,20 @@ jobs:
           path: |
             b/vcpkg_binary_cache
             b/vcpkg_downloads
-          key: vcpkg-${{ runner.os }}-${{ steps.baseline.outputs.commit }}-${{ hashFiles('vcpkg.json', 'triplets/**') }}
+          key: vcpkg-${{ runner.os }}-${{ env.VCPKG_TOOL_COMMIT }}-${{ steps.baseline.outputs.commit }}-${{ hashFiles('vcpkg.json', 'triplets/**') }}
           restore-keys: |
-            vcpkg-${{ runner.os }}-${{ steps.baseline.outputs.commit }}-
+            vcpkg-${{ runner.os }}-${{ env.VCPKG_TOOL_COMMIT }}-${{ steps.baseline.outputs.commit }}-
 
       - name: Set up the MSVC environment
         uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
         with:
           arch: x64
 
-      - name: Set up vcpkg at the baseline
+      - name: Set up vcpkg (the 2026.10.16 tool; the ports stay at the baseline)
         uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11.6
         with:
           vcpkgDirectory: ${{ github.workspace }}/b/vcpkg
-          vcpkgGitCommitId: ${{ steps.baseline.outputs.commit }}
+          vcpkgGitCommitId: ${{ env.VCPKG_TOOL_COMMIT }}
           vcpkgJsonGlob: vcpkg.json
           runVcpkgInstall: false
 

@@ -1,13 +1,17 @@
-// Skin in the Game: Underfoot, the skeleton.
+// Skin in the Game: Underfoot, the skeleton, with the peek.
 //
 // What this build does: it declares itself to the Script Extender, checks that the game is a
-// runtime it has been verified on, opens its log, and waits. It installs nothing, patches
-// nothing and writes nothing to the game. The footstep hooks come with the hub's spec.
+// runtime it has been verified on, and opens its log. When the game's data is ready, it reads
+// the bytes at the two candidate addresses and logs them: the peek (the hub's entry 130). It
+// installs nothing, patches nothing and writes nothing to the game. The footstep hooks come with
+// the spec's stage A.
 //
 // The three conditions it answers (adopted 26 November 2026): fail safe; the IDs checked
 // against 1.10.984 first; read-only and minimal.
 
 #include "Plugin.h"
+
+#include "REL/Offset2ID.h"
 
 namespace
 {
@@ -18,6 +22,22 @@ namespace
 
 	// The Script Extender build that runtime needs, declared as the minimum below.
 	constexpr REL::Version kMinimumScriptExtender{ 0, 7, 2, 0 };
+
+	// The two candidate functions (the hub's entries 122 and 128): their next-gen IDs come from
+	// Footstep Material Fix's source, and his database holds both, at that file's own offsets.
+	struct PeekTarget
+	{
+		std::string_view name;
+		std::uint64_t    id;
+	};
+
+	constexpr PeekTarget kPeekTargets[]{
+		{ "BGSFootstepSet::GetFootstep"sv, 2203170 },
+		{ "BGSMaterialType::GetByID"sv, 2203310 },
+	};
+
+	constexpr std::size_t kPeekBefore = 16;
+	constexpr std::size_t kPeekAt = 32;
 
 	[[nodiscard]] bool IsVerified(const REL::Version& a_runtime) noexcept
 	{
@@ -69,10 +89,60 @@ namespace
 		}
 	}
 
+	[[nodiscard]] std::string HexBytes(const std::uint8_t* a_bytes, std::size_t a_count)
+	{
+		std::string text;
+		text.reserve(a_count * 3);
+		for (std::size_t i = 0; i < a_count; ++i) {
+			if (i != 0) {
+				text += ' ';
+			}
+			text += std::format("{:02X}", a_bytes[i]);
+		}
+		return text;
+	}
+
+	// The peek: it reads, and never writes, the bytes around each candidate's address. For an ID
+	// its database lacks, the library's own lookup hands back the next ID's offset without a word
+	// (REL::IDDB::id2offset checks only for the end on these runtimes), so each ID is found here
+	// by an exact match first, and each read is kept inside the game's code section.
+	void PeekTargets() noexcept
+	{
+		try {
+			const REL::Offset2ID database;
+			const auto&          game = REL::Module::get();
+			const auto           code = game.segment(REL::Segment::text);
+			spdlog::info("peek: the database holds {} entries; the code section starts at offset 0x{:X} and runs 0x{:X} bytes", database.size(), code.offset(), code.size());
+
+			for (const auto& target : kPeekTargets) {
+				const auto entry = std::ranges::find_if(database, [&](const auto& a_entry) { return a_entry.id == target.id; });
+				if (entry == database.end()) {
+					spdlog::info("peek: {}, ID {}: not in the database; nothing read", target.name, target.id);
+					continue;
+				}
+
+				const auto offset = static_cast<std::uintptr_t>(entry->offset);
+				const auto address = game.base() + offset;
+				if (address < code.address() + kPeekBefore || address + kPeekAt > code.address() + code.size()) {
+					spdlog::info("peek: {}, ID {}, offset 0x{:X}: outside the code section; nothing read", target.name, target.id, offset);
+					continue;
+				}
+
+				std::array<std::uint8_t, kPeekBefore + kPeekAt> bytes{};
+				std::memcpy(bytes.data(), reinterpret_cast<const void*>(address - kPeekBefore), bytes.size());
+				spdlog::info("peek: {}, ID {}, offset 0x{:X}: the {} bytes before: {} | the {} bytes at: {}", target.name, target.id, offset, kPeekBefore, HexBytes(bytes.data(), kPeekBefore), kPeekAt, HexBytes(bytes.data() + kPeekBefore, kPeekAt));
+			}
+		} catch (...) {
+			spdlog::info("peek: stopped by an error; nothing written");
+		}
+	}
+
 	void F4SEAPI OnMessage(F4SE::MessagingInterface::Message* a_message)
 	{
 		if (a_message && a_message->type == F4SE::MessagingInterface::kGameDataReady) {
-			spdlog::info("game data ready; nothing installed in this build");
+			spdlog::info("game data ready; the peek reads the two candidates' bytes and writes nothing");
+			PeekTargets();
+			spdlog::info("peek done; nothing installed in this build");
 		}
 	}
 }
@@ -120,7 +190,7 @@ extern "C" DLLEXPORT bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadInterface* a_f
 	F4SE::Init(a_f4se, false);
 
 	if (const auto messaging = F4SE::GetMessagingInterface(); !messaging || !messaging->RegisterListener(OnMessage)) {
-		spdlog::info("no message listener; the data-ready line won't come");
+		spdlog::info("no message listener; the peek and the data-ready line won't come");
 	}
 
 	spdlog::info("ready: nothing installed in this build");
