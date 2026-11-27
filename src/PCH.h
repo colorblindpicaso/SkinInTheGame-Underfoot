@@ -3,18 +3,24 @@
 // The precompiled header: the library, the log's file sink, and the two Windows shell calls the
 // library already declares for itself, so no Windows header is needed.
 #include "F4SE/F4SE.h"
+#include "RE/Fallout.h"
 #include "REX/W32/OLE32.h"
 #include "REX/W32/SHELL32.h"
 
 #include <spdlog/sinks/basic_file_sink.h>
 
+#include <excpt.h>
+
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <format>
 #include <memory>
+#include <unordered_map>
+#include <utility>
 #include <optional>
 #include <string>
 #include <string_view>

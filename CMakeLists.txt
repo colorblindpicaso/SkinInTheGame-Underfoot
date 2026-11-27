@@ -9,7 +9,7 @@ set(PLUGIN_AUTHOR "")
 
 project(
 	SkinInTheGameUnderfoot
-	VERSION 0.2.0
+	VERSION 0.3.0
 	LANGUAGES CXX
 )
 
@@ -31,6 +31,7 @@ add_library(
 	"${PROJECT_NAME}"
 	SHARED
 	src/main.cpp
+	src/MaterialTable.h
 	src/PCH.h
 	"${CMAKE_CURRENT_BINARY_DIR}/generated/Plugin.h"
 )
