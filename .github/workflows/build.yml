@@ -1,0 +1,99 @@
+# Builds the plugin on GitHub's Windows runner, at every push and by hand, and keeps the DLL and
+# its symbol file as the run's artifact, laid out as a mod archive (F4SE/Plugins).
+# Every action is pinned to a full commit hash; its tag is in the comment beside it.
+name: build
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    # A pull request from a branch of this repository is already built by that branch's push.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/b/vcpkg_binary_cache,readwrite"
+      VCPKG_DOWNLOADS: ${{ github.workspace }}/b/vcpkg_downloads
+      VCPKG_FORCE_SYSTEM_BINARIES: "1"
+    steps:
+      - name: Check out, with the library
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Read the vcpkg baseline from vcpkg.json
+        id: baseline
+        shell: pwsh
+        run: |
+          $manifest = Get-Content vcpkg.json | ConvertFrom-Json
+          "commit=$($manifest.'builtin-baseline')" >> $env:GITHUB_OUTPUT
+
+      - name: Make the cache folders
+        shell: pwsh
+        run: New-Item -ItemType Directory -Force -Path b/vcpkg_binary_cache, b/vcpkg_downloads | Out-Null
+
+      - name: Restore and save vcpkg's caches
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            b/vcpkg_binary_cache
+            b/vcpkg_downloads
+          key: vcpkg-${{ runner.os }}-${{ steps.baseline.outputs.commit }}-${{ hashFiles('vcpkg.json', 'triplets/**') }}
+          restore-keys: |
+            vcpkg-${{ runner.os }}-${{ steps.baseline.outputs.commit }}-
+
+      - name: Set up the MSVC environment
+        uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
+        with:
+          arch: x64
+
+      - name: Set up vcpkg at the baseline
+        uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11.6
+        with:
+          vcpkgDirectory: ${{ github.workspace }}/b/vcpkg
+          vcpkgGitCommitId: ${{ steps.baseline.outputs.commit }}
+          vcpkgJsonGlob: vcpkg.json
+          runVcpkgInstall: false
+
+      # vcpkg installs the libraries during the configure, the only step that needs the network
+      # for them, so a failure there is tried once more after a pause.
+      - name: Configure
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          for ($attempt = 1; $attempt -le 2; $attempt++) {
+            cmake --preset release
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Write-Host "Configure failed on attempt $attempt."
+            if ($attempt -lt 2) { Start-Sleep -Seconds 30 }
+          }
+          exit 1
+
+      - name: Build
+        shell: pwsh
+        run: cmake --build --preset release
+
+      - name: Lay out the mod archive
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package/F4SE/Plugins | Out-Null
+          Copy-Item -Path build/release/*.dll, build/release/*.pdb -Destination package/F4SE/Plugins
+          Get-ChildItem package/F4SE/Plugins | Format-Table Name, Length
+
+      - name: Keep the plugin as the run's artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-${{ github.sha }}
+          path: package/
+          if-no-files-found: error
