@@ -9,7 +9,7 @@ set(PLUGIN_AUTHOR "")
 
 project(
 	SkinInTheGameUnderfoot
-	VERSION 0.3.0
+	VERSION 0.3.1
 	LANGUAGES CXX
 )
 

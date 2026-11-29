@@ -1,7 +1,7 @@
 #pragma once
 
-// Generated from appendix A of the hub's spec, s_LPNME_Spec_GroundPlugin1_2026-11-27 (couriers\\
-// c_DM_to_Scribe_2026-11-27_GroundPlugin1_Spec.md), by script: do not edit by hand.
+// Generated from appendix A of the hub's spec, s_LPNME_Spec_GroundPlugin1_2026-11-27 (in the
+// couriers folder as c_DM_to_Scribe_2026-11-27_GroundPlugin1_Spec.md), by script: do not edit by hand.
 // 156 material types: the file, the form ID within it, the group, and the editor ID for the log.
 // Groups: 0 soft, 1 stone, 2 wood, 3 metal, 4 wet, 5 other.
 
