@@ -1,13 +1,13 @@
 // Skin in the Game: Underfoot, stage A: the log only.
 //
-// What this build does (the hub's spec, revised by its entry 136, and fixed by its 177 after
-// Proctor's review of 28 November 2026): it declares itself to the Script Extender and checks that
-// the game and the Script Extender are builds it has been verified on. When the game's data has
-// finished loading, it peeks at the two candidate functions' bytes, takes the addresses of the two
-// singletons it reads from IDs matched exactly in the database, and builds a map from each
-// material's havok ID to the material form. Then, on each pass of the Script Extender's task
-// queue, it reads the ground under the player from her character controller and logs each change.
-// It hooks nothing, patches nothing, and writes nothing to the game or to any global.
+// What this build does (the hub's spec, revised by its entry 136, fixed by its 177 and 184 after
+// Proctor's two reviews, 28 and 29 November 2026): it declares itself to the Script Extender and
+// checks that the game and the Script Extender are builds it has been verified on. When the game's
+// data has finished loading, it peeks at the two candidate functions' bytes, takes the addresses of
+// the two singletons it reads from IDs matched exactly in the database, and builds a map from each
+// material's havok ID to the material form. Then, on each pass of the Script Extender's task queue,
+// it reads the ground under the player from her character controller and logs each change. It hooks
+// nothing, patches nothing, and writes nothing to the game or to any global.
 //
 // The three conditions it answers (adopted 26 November 2026): fail safe; the IDs checked against
 // 1.10.984 first; read-only and minimal. Anything unexpected leaves it idle, with one log line
@@ -66,8 +66,10 @@ namespace
 	constexpr std::uint32_t kLinesPerMinute = 120;
 	constexpr std::uint64_t kLinesPerSession = 10000;
 
-	// The one structured exception a read here may catch: an access violation (STATUS_ACCESS_VIOLATION).
+	// The two structured exceptions a read here may catch (FaultFilter): an access violation
+	// (STATUS_ACCESS_VIOLATION) and an in-page error (STATUS_IN_PAGE_ERROR).
 	constexpr unsigned long kAccessViolation = 0xC0000005UL;
+	constexpr unsigned long kInPageError = 0xC0000006UL;
 
 	// The classes, by the decorated names in their RTTI.
 	constexpr std::string_view kPlayerClasses[]{
@@ -200,15 +202,18 @@ namespace
 	Reading g_reading;
 
 	// Every line the plugin writes goes through here, so the session's ceiling holds for all of
-	// them. At the ceiling, one last line says so, and the plugin goes idle.
-	void Write(std::string_view a_line) noexcept
+	// them. The line that reaches the ceiling is written, then one more says so, and the plugin
+	// goes idle (Proctor's 4.18). The idle line, which comes once a session, is written whatever
+	// the count, so a reason is never lost.
+	void Write(std::string_view a_line, bool a_idleLine = false) noexcept
 	{
 		const auto count = g_sessionLines.fetch_add(1, std::memory_order_relaxed) + 1;
-		if (count < kLinesPerSession) {
+		if (count <= kLinesPerSession || a_idleLine) {
 			spdlog::info("{}", a_line);
-		} else if (count == kLinesPerSession) {
+		}
+		if (count == kLinesPerSession) {
 			g_idle.store(true, std::memory_order_release);
-			spdlog::info("log: this line is the session's ceiling of {} lines: nothing more is written, and the plugin is idle for the rest of the session", kLinesPerSession);
+			spdlog::info("log: that was line {}, the session's ceiling: nothing more is written, and the plugin is idle for the rest of the session", kLinesPerSession);
 		}
 	}
 
@@ -219,7 +224,7 @@ namespace
 			return;
 		}
 		try {
-			Write(std::format("idle for the rest of the session: {}", a_why));
+			Write(std::format("idle for the rest of the session: {}", a_why), true);
 		} catch (...) {
 		}
 	}
@@ -301,13 +306,41 @@ namespace
 	}
 
 	// --- The readers. Every read of the game's memory happens in one of these, inside a
-	// structured-exception block that catches an access violation and nothing else: any other
-	// exception, a guard page's included, goes on to the game's own handlers, as it would without
-	// the plugin. They hold plain values only, as such a block requires.
+	// structured-exception block whose filter is FaultFilter. They hold plain values only, as such
+	// a block requires.
 
+	// The one layout this build reads by hand. A BSFixedString is its string-pool entry's pointer
+	// and nothing else: its only member is "BSStringPool::Entry* _data; // 0" (the library at
+	// 15f504e, RE/Bethesda/BSFixedString.h, line 204), and its accessor for that pointer,
+	// hash_accessor, is protected (line 164). A standard-layout class's first member sits at its
+	// start, so the material's name (BGSMaterialType::materialName, TESForms.h line 2333) is read as
+	// one pointer. If the library's layout ever changes, these stop the build.
+	static_assert(std::is_standard_layout_v<RE::BSFixedString>);
+	static_assert(sizeof(RE::BSFixedString) == sizeof(RE::BSStringPool::Entry*));
+
+	// The code of the last exception a reader caught, for the idle line that follows it.
+	std::atomic<unsigned long> g_faultCode{ 0 };
+
+	// Which exception codes count as a bad read: the hub's ruling of 29 November 2026 (its 184), on
+	// Proctor's 4.15. An access violation (0xC0000005) and an in-page error (0xC0000006, a page that
+	// can't be read in) both count: the reader returns a fault, and the plugin idles with a line
+	// that names the code. A guard-page violation (0x80000001) and every other code go on to the
+	// game's own handlers, as they would without the plugin: swallowing a guard page would break
+	// another thread's stack later anyway.
 	[[nodiscard]] int FaultFilter(unsigned long a_code) noexcept
 	{
-		return a_code == kAccessViolation ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH;
+		if (a_code == kAccessViolation || a_code == kInPageError) {
+			g_faultCode.store(a_code, std::memory_order_relaxed);
+			return EXCEPTION_EXECUTE_HANDLER;
+		}
+		return EXCEPTION_CONTINUE_SEARCH;
+	}
+
+	// The caught code, in words, for an idle line.
+	[[nodiscard]] std::string FaultText()
+	{
+		const auto code = g_faultCode.load(std::memory_order_relaxed);
+		return std::format("{} (0x{:08X})", code == kInPageError ? "an in-page error" : "an access violation", code);
 	}
 
 	// One pointer-sized word.
@@ -398,7 +431,9 @@ namespace
 			a_raw.formID = material->GetFormID();
 			a_raw.materialID = material->materialID;
 
-			auto entry = static_cast<const RE::BSStringPool::Entry*>(material->materialName.hash_accessor());
+			// The name's one field, read raw: the library's accessor for it is protected (see the
+			// layout checks above the readers).
+			const RE::BSStringPool::Entry* entry = *reinterpret_cast<RE::BSStringPool::Entry* const*>(std::addressof(material->materialName));
 			for (int hop = 0; entry && entry->shallow() && hop < kShallowLimit; ++hop) {
 				entry = entry->_right;
 			}
@@ -547,6 +582,10 @@ namespace
 	{
 		char       name[96]{};
 		const auto read = ReadTypeName(g_image, a_object, name, sizeof(name));
+		if (read == TypeRead::kFault) {
+			GoIdle(std::format("{}'s class check failed: {}: {}", a_what, TypeReadText(read), FaultText()));
+			return false;
+		}
 		if (read != TypeRead::kRead) {
 			GoIdle(std::format("{}'s class check failed: {}", a_what, TypeReadText(read)));
 			return false;
@@ -612,7 +651,7 @@ namespace
 
 			std::array<std::uint8_t, kPeekBefore + kPeekAt> bytes{};
 			if (CopyBytes(address - kPeekBefore, bytes.data(), bytes.size()) == ReadResult::kFault) {
-				GoIdle(std::format("the peek's read at {}, offset 0x{:X}, faulted", target.name, offset));
+				GoIdle(std::format("the peek's read at {}, offset 0x{:X}, faulted: {}", target.name, offset, FaultText()));
 				return false;
 			}
 			Write(std::format("peek: {}, ID {}, offset 0x{:X}: the {} bytes before: {} | the {} bytes at: {}", target.name, target.id, offset, kPeekBefore, HexBytes(bytes.data(), kPeekBefore), kPeekAt, HexBytes(bytes.data() + kPeekBefore, kPeekAt)));
@@ -637,7 +676,7 @@ namespace
 		std::size_t walked = 0;
 		switch (ReadFileIndices(a_handler, files.data(), files.size(), walked)) {
 		case ReadResult::kFault:
-			GoIdle(std::format("materials: a read faulted in the game's file list, at file {}", walked));
+			GoIdle(std::format("materials: a read faulted in the game's file list, at file {}: {}", walked, FaultText()));
 			return false;
 		case ReadResult::kTooMany:
 			GoIdle(std::format("materials: the game's file list runs past {} files, so it was misread", kFileLimit));
@@ -672,7 +711,7 @@ namespace
 		// 2. Each material form, read into plain values.
 		std::uint32_t count = 0;
 		if (ReadMaterialCount(a_handler, count) == ReadResult::kFault) {
-			GoIdle("materials: a read of the material form list's size faulted"sv);
+			GoIdle(std::format("materials: a read of the material form list's size faulted: {}", FaultText()));
 			return false;
 		}
 		if (count > kMaterialLimit) {
@@ -683,7 +722,7 @@ namespace
 		for (std::uint32_t i = 0; i < count; ++i) {
 			switch (ReadMaterial(a_handler, i, raws[i])) {
 			case ReadResult::kFault:
-				GoIdle(std::format("materials: a read faulted at material form {} of {}", i + 1, count));
+				GoIdle(std::format("materials: a read faulted at material form {} of {}: {}", i + 1, count, FaultText()));
 				return false;
 			case ReadResult::kNoChain:
 				GoIdle(std::format("materials: the material form list shrank below {} forms while it was read", i + 1));
@@ -753,7 +792,9 @@ namespace
 				unmatched += std::format("{}{} 0x{:06X} {}", unmatched.empty() ? "" : "; ", entry->file, entry->localID, entry->editorID);
 			}
 		}
-		if (unmatchedCount == 0) {
+		if (table.empty()) {
+			Write("materials: no table row resolved, since none of the table's files is loaded"sv);
+		} else if (unmatchedCount == 0) {
 			Write("materials: every resolved table row matched a material form"sv);
 		} else {
 			Write(std::format("materials: {} resolved table rows matched no material form: {}{}", unmatchedCount, unmatched, unmatchedCount > 12 ? std::format("; and {} more", unmatchedCount - 12) : std::string{}));
@@ -796,7 +837,7 @@ namespace
 			return;
 		}
 		const std::chrono::duration<double> seconds = a_now - r.minuteStarts;
-		Write(std::format("minute: {:.1f} seconds, {} passes: {} paused for a load, {} without the chain to her controller, {} off the ground, {} changes, {} lines not written",
+		Write(std::format("minute: {:.1f} seconds, {} passes: {} paused for a load or for game data, {} without the chain to her controller, {} off the ground, {} changes, {} lines not written",
 			seconds.count(), r.passes, r.paused, r.noChain, r.offGround, r.changes, r.unwritten));
 		r.minuteStarts = a_now;
 		r.passes = 0;
@@ -863,7 +904,7 @@ namespace
 			// The player, from the slot whose ID matched exactly.
 			std::uintptr_t player = 0;
 			if (ReadWord(g_playerSlot, player) == ReadResult::kFault) {
-				GoIdle("a read of PlayerCharacter's singleton slot faulted"sv);
+				GoIdle(std::format("a read of PlayerCharacter's singleton slot faulted: {}", FaultText()));
 				return;
 			}
 			if (player == 0) {
@@ -876,7 +917,7 @@ namespace
 			// on every pass (Proctor's 4.3).
 			std::uintptr_t playerVtable = 0;
 			if (ReadWord(player, playerVtable) == ReadResult::kFault) {
-				GoIdle("a read of the player's vtable faulted"sv);
+				GoIdle(std::format("a read of the player's vtable faulted: {}", FaultText()));
 				return;
 			}
 			if (player != r.checkedPlayer || playerVtable != r.checkedPlayerVtable) {
@@ -895,7 +936,7 @@ namespace
 			auto           step = ChainStep::kProcess;
 			switch (ReadChain(player, controller, step)) {
 			case ReadResult::kFault:
-				GoIdle(std::format("a read faulted at {}", ChainStepText(step)));
+				GoIdle(std::format("a read faulted at {}: {}", ChainStepText(step), FaultText()));
 				return;
 			case ReadResult::kRead:
 				break;
@@ -907,7 +948,7 @@ namespace
 			// Her controller's class, checked before any of its fields is read (Proctor's 4.2).
 			std::uintptr_t controllerVtable = 0;
 			if (ReadWord(controller, controllerVtable) == ReadResult::kFault) {
-				GoIdle("a read of her controller's vtable faulted"sv);
+				GoIdle(std::format("a read of her controller's vtable faulted: {}", FaultText()));
 				return;
 			}
 			if (controller != r.checkedController || controllerVtable != r.checkedControllerVtable) {
@@ -924,7 +965,7 @@ namespace
 
 			Sample sample;
 			if (ReadSupport(player, controller, sample) == ReadResult::kFault) {
-				GoIdle("a read of her controller's support fields faulted"sv);
+				GoIdle(std::format("a read of her controller's support fields faulted: {}", FaultText()));
 				return;
 			}
 
@@ -1021,7 +1062,7 @@ namespace
 
 			std::uintptr_t handler = 0;
 			if (ReadWord(*handlerSlot, handler) == ReadResult::kFault) {
-				GoIdle("a read of TESDataHandler's singleton slot faulted"sv);
+				GoIdle(std::format("a read of TESDataHandler's singleton slot faulted: {}", FaultText()));
 				return;
 			}
 			if (handler == 0) {
@@ -1180,6 +1221,7 @@ extern "C" DLLEXPORT bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadInterface* a_f
 		return true;
 	} catch (...) {
 		if (!initialised) {
+			Write("refused: an error at load (a C++ exception) before the library was set up; nothing installed"sv);
 			return false;
 		}
 		GoIdle("an error at load (a C++ exception)"sv);

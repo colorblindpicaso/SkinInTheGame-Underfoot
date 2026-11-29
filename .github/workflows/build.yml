@@ -87,8 +87,10 @@ jobs:
         run: cmake --build --preset release
 
       # The plugin's two files, by name, and nothing else (Proctor's 4.12): the name is PLUGIN_NAME
-      # in CMakeLists.txt, and the copy fails if either file is missing. Each file's SHA-256 goes
-      # to the log and to the run's summary page, so the DLL he installs can be matched to this run.
+      # in CMakeLists.txt, and the copy fails if either file is missing. The step fails unless
+      # everything under package/, which is what the upload takes, is those two files. Each file's
+      # SHA-256 goes to the log and to the run's summary page, so the DLL he installs can be
+      # matched to this run.
       - name: Lay out the mod archive
         shell: pwsh
         env:
@@ -100,7 +102,7 @@ jobs:
           foreach ($extension in 'dll', 'pdb') {
             Copy-Item -LiteralPath "build/release/$env:PLUGIN_FILE_NAME.$extension" -Destination $plugins
           }
-          $files = @(Get-ChildItem -LiteralPath $plugins -File)
+          $files = @(Get-ChildItem -LiteralPath 'package' -File -Recurse)
           if ($files.Count -ne 2) { throw "The archive holds $($files.Count) files, not 2." }
           $files | Format-Table Name, Length
           "## The plugin's files, built from commit $env:GITHUB_SHA" | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
