@@ -1,4 +1,5 @@
-// Skin in the Game: Underfoot, stage A: the log only, with the lift test (0.3.3, folded in 0.3.4).
+// Skin in the Game: Underfoot, stage A: the log only, with the lift test (0.3.3, folded in 0.3.4
+// and 0.3.5).
 //
 // What this build does (the hub's spec, revised by its entry 136, fixed by its 177 and 184 after
 // Proctor's two reviews, 28 and 29 November 2026): it declares itself to the Script Extender and
@@ -18,6 +19,8 @@
 //
 // 0.3.4 folds the Proctor's review of 0.3.3 (18 December 2026) by the hub's 397 and 398: the eight
 // items of 397, each marked in the lift's section by the Proctor's number (F-1 to F-8, F-10, S-1).
+// 0.3.5 folds six items of its second review by the hub's 406 and 409: F-12, F-13, F-14, F-16(d),
+// F-17 and F-20, each marked the same way.
 //
 // The three conditions it answers (adopted 26 November 2026): fail safe; the IDs checked against
 // 1.10.984 first; read-only and minimal. The lift test departs from the third only while it's
@@ -76,6 +79,7 @@ namespace
 	// The log's ceilings (Proctor's 4.5): lines a pass can write, per minute, and lines of any kind,
 	// per session. A ground line is about 300 bytes, so the session's log stays under about 3 MB.
 	constexpr std::uint32_t kLinesPerMinute = 120;
+	constexpr std::uint32_t kLiftReserve = 60;  // F-20: kept for the lift test's line while it's armed
 	constexpr std::uint64_t kLinesPerSession = 10000;
 
 	// The lift test's three globals, by their editor IDs, and its limits: a height past kLiftLimit
@@ -240,6 +244,8 @@ namespace
 		std::uint64_t                         changes{ 0 };
 		std::uint64_t                         unwritten{ 0 };
 		std::uint32_t                         minuteLines{ 0 };
+		bool                                  ceilingLogged{ false };
+		bool                                  liftArmed{ false };  // F-20: set by the lift test
 	};
 	Reading g_reading;
 
@@ -857,17 +863,20 @@ namespace
 	}
 
 	// The budget for the lines a pass can write, ground changes and class checks: past it, they are
-	// counted, and not written, until the next minute's line.
-	[[nodiscard]] bool MinuteAllows()
+	// counted, and not written, until the next minute's line. F-20: while the lift test is armed,
+	// its second's line (a_lift) keeps kLiftReserve of the minute's lines that the ground's lines
+	// can't spend, so the line the lift's verdict is read from can't be crowded out.
+	[[nodiscard]] bool MinuteAllows(bool a_lift = false)
 	{
-		auto& r = g_reading;
-		if (r.minuteLines < kLinesPerMinute) {
+		auto&      r = g_reading;
+		const auto ceiling = a_lift || !r.liftArmed ? kLinesPerMinute : kLinesPerMinute - kLiftReserve;
+		if (r.minuteLines < ceiling) {
 			++r.minuteLines;
 			return true;
 		}
-		if (r.minuteLines == kLinesPerMinute) {
-			++r.minuteLines;
-			Write(std::format("log: {} lines this minute, its ceiling: the rest of this minute's lines are counted, not written", kLinesPerMinute));
+		if (!r.ceilingLogged) {
+			r.ceilingLogged = true;
+			Write(std::format("log: {} lines this minute, its ceiling{}: the rest of this minute's lines are counted, not written", ceiling, ceiling < kLinesPerMinute ? " for the ground's lines while the lift test is armed" : ""));
 		}
 		++r.unwritten;
 		return false;
@@ -896,6 +905,7 @@ namespace
 		r.changes = 0;
 		r.unwritten = 0;
 		r.minuteLines = 0;
+		r.ceilingLogged = false;
 	}
 
 	void LogChange(const Sample& a_sample, bool a_belowWater)
@@ -941,6 +951,12 @@ namespace
 	// is ready again; F-6, a wandering base refused; F-10, a fault in the test turns off the test
 	// alone; S-1, a load holds the test disarmed until a kit sets a global. F-7: no change (see
 	// the carry check in PollLift).
+	//
+	// 0.3.5, six items of the second review (the hub's 406): F-12, every value checked finite and
+	// in range before it's written; F-13, no take-off while a load or a data reload is under way,
+	// and the player's class checked first on the idle path; F-14, a fault told from a count
+	// mismatch by what ReadFilled returns; F-16(d), the lift marked off only once its undo has
+	// worked; F-17, a refused mode takes the lift off; F-20, the second's line keeps a reserve.
 
 	enum class LiftChoice : std::uint32_t
 	{
@@ -1148,6 +1164,7 @@ namespace
 		std::uint64_t skipped{ 0 };        // F-1: objects not of a scene class, left alone
 		std::uint64_t moved{ 0 };          // F-8: objects gone from their slot before the write
 		std::uint64_t arraysSkipped{ 0 };  // F-2: nodes whose filled slots didn't match size()
+		std::uint64_t notFinite{ 0 };      // F-12: objects whose world wouldn't be finite, left alone
 		std::uint64_t subtree{ 0 };
 		float         position{ 0.0F };
 	};
@@ -1539,6 +1556,7 @@ namespace
 		}
 		l.off = true;
 		l.undoDue = true;
+		g_reading.liftArmed = false;
 		Write(std::format("lift test: off for the session: {}; any lift comes off on the next pass", a_why), l.forceLines);
 	}
 
@@ -1568,10 +1586,11 @@ namespace
 	}
 
 	// F-2: a node's slots, every one to the capacity with the empty ones skipped, as the library's
-	// own iterator walks them (NiTArray.h at 15f504e), read into filledSlots before any is followed;
-	// true if the filled ones number size(). On a mismatch nothing below the node is followed on
-	// this pass. On a fault the test goes off (l.off) and the answer is false.
-	[[nodiscard]] bool ReadFilled(std::uintptr_t a_slots, std::uint32_t a_capacity, std::uint32_t a_filled)
+	// own iterator walks them (NiTArray.h at 15f504e), read into filledSlots before any is followed.
+	// F-14: the answer itself tells the cases apart: kRead if the filled ones number size();
+	// kNoChain if they don't, and nothing below the node is followed on this pass; kFault if a read
+	// faulted (LiftOff has been called), and nothing more is written on this pass.
+	[[nodiscard]] ReadResult ReadFilled(std::uintptr_t a_slots, std::uint32_t a_capacity, std::uint32_t a_filled)
 	{
 		auto& l = g_lift;
 		l.filledSlots.clear();
@@ -1579,13 +1598,13 @@ namespace
 			std::uintptr_t child = 0;
 			if (ReadWord(a_slots + s * sizeof(RE::NiPointer<RE::NiAVObject>), child) == ReadResult::kFault) {
 				LiftOff(std::format("a read of a child slot faulted: {}", FaultText()));
-				return false;
+				return ReadResult::kFault;
 			}
 			if (child != 0) {
 				l.filledSlots.emplace_back(s, child);
 			}
 		}
-		return l.filledSlots.size() == a_filled;
+		return l.filledSlots.size() == a_filled ? ReadResult::kRead : ReadResult::kNoChain;
 	}
 
 	// The walk: her 3D, breadth first, to kTreeDepthLimit levels and kTreeObjectLimit objects.
@@ -1628,10 +1647,11 @@ namespace
 			}
 			walk[i].slotCount = slotCount;
 			const auto parentDepth = walk[i].depth;
-			if (!ReadFilled(slots, slotCount, filled)) {
-				if (l.off) {
-					return false;
-				}
+			const auto slotsRead = ReadFilled(slots, slotCount, filled);
+			if (slotsRead == ReadResult::kFault) {
+				return false;
+			}
+			if (slotsRead != ReadResult::kRead) {
 				if (!a_quiet) {
 					Write(std::format("lift find: the node at depth {} has {} filled slots against its count of {}: nothing below it is walked on this pass", parentDepth, l.filledSlots.size(), filled));
 				}
@@ -1885,6 +1905,12 @@ namespace
 				for (std::size_t k = 0; k < 3; ++k) {
 					world[k] += move[k];
 				}
+				// F-12: nothing that isn't a finite number is written; such an object, and what
+				// lies below it, is left alone on this pass.
+				if (!std::isfinite(world[0]) || !std::isfinite(world[1]) || !std::isfinite(world[2])) {
+					++l.notFinite;
+					continue;
+				}
 				if (WriteWorld(object, world) == ReadResult::kFault) {
 					LiftOff(std::format("a write for the world shift faulted: {}", FaultText()));
 					return false;
@@ -1909,10 +1935,11 @@ namespace
 				LiftOff(std::format("a node in the world shift reads {} child slots, past {}, so it was misread", slotCount, kChildLimit));
 				return false;
 			}
-			if (!ReadFilled(slots, slotCount, filled)) {
-				if (l.off) {
-					return false;
-				}
+			const auto slotsRead = ReadFilled(slots, slotCount, filled);
+			if (slotsRead == ReadResult::kFault) {
+				return false;
+			}
+			if (slotsRead != ReadResult::kRead) {
 				++l.arraysSkipped;
 				continue;
 			}
@@ -1952,7 +1979,8 @@ namespace
 			ForgetLift(std::format("{}, but its node isn't on its path from her 3D's root", a_why));
 			return true;
 		}
-		l.applied = false;
+		// F-16(d): the lift stays marked as applied until its undo has worked, so a fault part-way
+		// leaves it for the next pass's undo.
 
 		if (l.appliedMode == 2) {
 			std::uint64_t undone = 0;
@@ -1960,6 +1988,7 @@ namespace
 			if (!ShiftWorld(path.node, l.shift, true, undone)) {
 				return false;
 			}
+			l.applied = false;
 			Write(std::format("lift: removed from {} ({}): {} of the {} objects shifted on the last pass still stood shifted, and were shifted back", kLiftNames[index], a_why, undone, shiftedBefore), l.forceLines);
 			return true;
 		}
@@ -1970,7 +1999,14 @@ namespace
 			return false;
 		}
 		if (Bits(raw.localZ) != l.writtenBits) {
+			l.applied = false;
 			Write(std::format("lift: removed from {} ({}): its height had been rewritten to {:.2f}, so nothing was written", kLiftNames[index], a_why, raw.localZ), l.forceLines);
+			return true;
+		}
+		// F-12: a base that isn't a finite number is never written back.
+		if (!std::isfinite(l.base)) {
+			l.applied = false;
+			Write(std::format("lift: removed from {} ({}): its base isn't a finite number, so nothing was written", kLiftNames[index], a_why), l.forceLines);
 			return true;
 		}
 		// F-8: the path once more, just before the write.
@@ -1980,7 +2016,6 @@ namespace
 			return false;
 		}
 		if (again != ReadResult::kRead) {
-			l.applied = true;
 			ForgetLift(std::format("{}, but its path failed just before the write", a_why));
 			return true;
 		}
@@ -1988,6 +2023,7 @@ namespace
 			LiftOff(std::format("the write of {}'s base faulted: {}", kLiftNames[index], FaultText()));
 			return false;
 		}
+		l.applied = false;
 		path.lastBits = Bits(l.base);
 		path.lastZ = l.base;
 		Write(std::format("lift: removed from {} ({}): its base height {:.2f} written back", kLiftNames[index], a_why, l.base), l.forceLines);
@@ -2008,10 +2044,14 @@ namespace
 		}
 		l.stopping = true;
 		l.stopFailed = false;
+		// F-13: the player's class is checked before anything is read through the slot's pointer,
+		// as PollGround checks it, since at idle PollGround no longer runs.
 		std::uintptr_t player = 0;
 		std::uintptr_t root = 0;
 		float          position = 0.0F;
-		const bool     same = ReadWord(g_playerSlot, player) == ReadResult::kRead && player != 0 && ReadScene(player, root, position) == ReadResult::kRead && root == l.root;
+		char           playerClass[kClassNameLength]{};
+		const bool     isPlayer = ReadWord(g_playerSlot, player) == ReadResult::kRead && player != 0 && ReadTypeName(g_image, player, playerClass, sizeof(playerClass)) == TypeRead::kRead && std::ranges::find(kPlayerClasses, std::string_view{ playerClass }) != std::end(kPlayerClasses);
+		const bool     same = isPlayer && ReadScene(player, root, position) == ReadResult::kRead && root == l.root;
 		if (!same) {
 			l.applied = false;
 			Write(std::format("lift test: {}: her 3D isn't the one the lift was put on, so nothing was written; a load or a rebuilt 3D clears it", a_why), l.forceLines);
@@ -2029,6 +2069,10 @@ namespace
 	{
 		auto& l = g_lift;
 		if (l.stoppedAtIdle) {
+			return;
+		}
+		// F-13: not while a load or a data reload is under way; a later idle pass tries again.
+		if (g_loading.load(std::memory_order_acquire) || g_dataPaused.load(std::memory_order_acquire)) {
 			return;
 		}
 		l.stoppedAtIdle = true;
@@ -2065,9 +2109,14 @@ namespace
 		a_modeOut = 1;
 		if (std::isfinite(a_mode) && a_mode > 1.5F && a_mode < 2.5F) {
 			a_modeOut = 2;
-		} else if (!(std::isfinite(a_mode) && a_mode > -0.5F && a_mode < 1.5F) && Bits(a_mode) != Bits(l.refusedMode)) {
-			l.refusedMode = a_mode;
-			Write(std::format("lift test: {} reads {}, not 1 or 2: taken as 1", kLiftModeGlobal, a_mode));
+		} else if (!(std::isfinite(a_mode) && a_mode > -0.5F && a_mode < 1.5F)) {
+			// F-17: a refused mode takes any standing lift off, as a refused node or height does
+			// (the hub's G-5): the node stays chosen and watched, with no lift.
+			a_lift = 0.0F;
+			if (Bits(a_mode) != Bits(l.refusedMode)) {
+				l.refusedMode = a_mode;
+				Write(std::format("lift test: {} reads {}, not 1 or 2: no lift until it does, and any standing lift comes off", kLiftModeGlobal, a_mode));
+			}
 		}
 	}
 
@@ -2086,6 +2135,7 @@ namespace
 		l.skipped = 0;
 		l.moved = 0;
 		l.arraysSkipped = 0;
+		l.notFinite = 0;
 		for (auto& path : l.paths) {
 			path.changes = 0;
 		}
@@ -2115,7 +2165,7 @@ namespace
 		} else if (l.mode == 1) {
 			lift = std::format("{} +{:.2f} by {}, base {:.2f}: {} writes, {} found rewritten, the world carried it on {} of {}", kLiftNames[static_cast<std::size_t>(l.choice) - 1], l.height, ModeText(l.mode), l.base, l.writes, l.overwritten, l.carried, l.checkedCarry);
 		} else {
-			lift = std::format("{} +{:.2f} by {}: {} objects{}, {} shifts, {} found still shifted, {} not of a scene class, {} gone from their slot, {} nodes' slots not matching their count", kLiftNames[static_cast<std::size_t>(l.choice) - 1], l.height, ModeText(l.mode), l.subtree, l.shiftCut ? " (cut at the limit)" : "", l.shifts, l.standing, l.skipped, l.moved, l.arraysSkipped);
+			lift = std::format("{} +{:.2f} by {}: {} objects{}, {} shifts, {} found still shifted, {} not of a scene class, {} gone from their slot, {} nodes' slots not matching their count, {} not finite", kLiftNames[static_cast<std::size_t>(l.choice) - 1], l.height, ModeText(l.mode), l.subtree, l.shiftCut ? " (cut at the limit)" : "", l.shifts, l.standing, l.skipped, l.moved, l.arraysSkipped, l.notFinite);
 		}
 
 		std::string watch;
@@ -2126,8 +2176,8 @@ namespace
 			heights += std::format("{}{} {}", n == 0 ? "" : ", ", kLiftNames[n], path.found ? std::format("{:.2f}", path.lastZ) : std::string{ "-" });
 		}
 
-		// F-3: under the minute's ceiling, like the ground's lines.
-		if (MinuteAllows()) {
+		// F-3: under the minute's ceiling, like the ground's lines, with its own reserve (F-20).
+		if (MinuteAllows(true)) {
 			Write(std::format("lift: {:.1f} seconds, {} passes, {} without her 3D | {} | changed: {} | local heights: {}, her position {:.2f}",
 				seconds.count(), l.passes, l.noScene, lift, watch, heights, l.position));
 		}
@@ -2145,16 +2195,17 @@ namespace
 		if (!g_liftReady) {
 			return;
 		}
+		// A load in progress, or game data gone from ready: nothing is read until it ends, the
+		// undo below included (F-13).
+		if (g_loading.load(std::memory_order_acquire) || g_dataPaused.load(std::memory_order_acquire)) {
+			return;
+		}
 		// F-10: off after a fault or a misread; any lift comes off on the next pass, once.
 		if (l.off) {
 			if (l.undoDue) {
 				l.undoDue = false;
 				StopLift("the lift test went off"sv);
 			}
-			return;
-		}
-		// A load in progress, or game data gone from ready: nothing is read until it ends.
-		if (g_loading.load(std::memory_order_acquire) || g_dataPaused.load(std::memory_order_acquire)) {
 			return;
 		}
 		// F-5: when the game's data is ready again, the globals are found again before any read
@@ -2258,9 +2309,10 @@ namespace
 		if (choice == LiftChoice::kOff) {
 			if (l.armed) {
 				l.armed = false;
+				g_reading.liftArmed = false;
 				l.secondStarted = false;
 				ResetSecond();
-				Write(std::format("lift test: disarmed ({}): only the three globals are read, and nothing is written, once any lift is off", l.held ? "held after a load" : l.refusedBase ? "a base was refused" : "DMT_Lift1_Node is 0"));
+				Write(std::format("lift test: disarmed ({}): only the three globals are read, and nothing is written, once any lift is off", l.held ? "held after a load" : l.refusedBase ? "a value was refused" : "DMT_Lift1_Node is 0"));
 			}
 			if (l.applied) {
 				if (haveRoot) {
@@ -2278,6 +2330,7 @@ namespace
 		if (!l.armed || choice != l.choice || Bits(lift) != Bits(l.height) || modeNow != l.mode) {
 			Write(std::format("lift test: {}: node {}, height {:.2f}, {}", l.armed ? "now" : "armed", kLiftNames[static_cast<std::size_t>(choice) - 1], lift, ModeText(modeNow)));
 			l.armed = true;
+			g_reading.liftArmed = true;
 			l.choice = choice;
 			l.height = lift;
 			l.mode = modeNow;
@@ -2374,6 +2427,14 @@ namespace
 					++l.carried;
 				}
 			}
+			// F-12: a base that isn't a finite number is refused like a climbing one (F-6).
+			if (!std::isfinite(raw.localZ)) {
+				Write(std::format("lift: refused on {}: its local height isn't a finite number; disarmed until a kit sets a global", kLiftNames[chosen]));
+				l.refusedBase = true;
+				l.refusedBits = globalBits;
+				static_cast<void>(RemoveLift("its base was refused"sv));
+				return;
+			}
 			const auto bits = Bits(raw.localZ);
 			if (!l.applied) {
 				l.base = raw.localZ;
@@ -2397,6 +2458,14 @@ namespace
 				return;  // still as written
 			}
 			const float target = l.base + l.height;
+			// F-12: the value written is a finite number, within the lift's limit of its base.
+			if (!std::isfinite(target) || std::fabs(target - l.base) > kLiftLimit) {
+				Write(std::format("lift: refused on {}: the height to write isn't a finite number within {} units of its base; disarmed until a kit sets a global", kLiftNames[chosen], kLiftLimit));
+				l.refusedBase = true;
+				l.refusedBits = globalBits;
+				static_cast<void>(RemoveLift("the height to write was refused"sv));
+				return;
+			}
 			// F-8: the path once more, just before the write.
 			const auto again = VerifyPath(root, path);
 			if (again != ReadResult::kRead) {
@@ -2431,6 +2500,16 @@ namespace
 		std::array<float, 3> shift{};
 		for (std::size_t k = 0; k < 3; ++k) {
 			shift[k] = raw.hasParent ? raw.parentScale * l.height * raw.parentColumn2[k] : (k == 2 ? l.height : 0.0F);
+		}
+		// F-12: the shift itself, not only the height, is a finite vector no longer than the
+		// lift's limit; otherwise it's refused like a climbing base (F-6).
+		const float length = std::sqrt(shift[0] * shift[0] + shift[1] * shift[1] + shift[2] * shift[2]);
+		if (!std::isfinite(length) || length > kLiftLimit) {
+			Write(std::format("lift: refused on {}: the shift ({}, {}, {}) isn't a finite vector within {} units; disarmed until a kit sets a global", kLiftNames[chosen], shift[0], shift[1], shift[2], kLiftLimit));
+			l.refusedBase = true;
+			l.refusedBits = globalBits;
+			static_cast<void>(RemoveLift("its shift was refused"sv));
+			return;
 		}
 		// F-8: the path once more, just before the shift.
 		const auto again = VerifyPath(root, path);
