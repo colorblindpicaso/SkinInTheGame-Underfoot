@@ -1,4 +1,4 @@
-// Skin in the Game: Underfoot, stage A: the log only, with the lift test (0.3.3).
+// Skin in the Game: Underfoot, stage A: the log only, with the lift test (0.3.3, folded in 0.3.4).
 //
 // What this build does (the hub's spec, revised by its entry 136, fixed by its 177 and 184 after
 // Proctor's two reviews, 28 and 29 November 2026): it declares itself to the Script Extender and
@@ -15,6 +15,9 @@
 // 3D: a node's local height (mode 1), or the world translations below a node (mode 2). It still
 // hooks nothing, calls nothing in the game, and writes no global. Its section is above the frame
 // task.
+//
+// 0.3.4 folds the Proctor's review of 0.3.3 (18 December 2026) by the hub's 397 and 398: the eight
+// items of 397, each marked in the lift's section by the Proctor's number (F-1 to F-8, F-10, S-1).
 //
 // The three conditions it answers (adopted 26 November 2026): fail safe; the IDs checked against
 // 1.10.984 first; read-only and minimal. The lift test departs from the third only while it's
@@ -96,6 +99,12 @@ namespace
 	constexpr std::uint32_t    kMaxDumps = 4;
 	constexpr float            kWorldTolerance = 0.02F;   // units: the world "carried" the lift
 	constexpr char             kNodeClass[] = ".?AVNiNode@@";
+	constexpr char             kObjectClass[] = ".?AVNiAVObject@@";
+	// F-6: a base taken again is refused if it climbs by the lift (within kClimbShare of it) for
+	// kClimbPasses passes running, or wanders more than kBaseWander units from the first one seen.
+	constexpr float            kBaseWander = 100.0F;
+	constexpr float            kClimbShare = 0.25F;
+	constexpr std::uint32_t    kClimbPasses = 3;
 
 	// The two structured exceptions a read here may catch (FaultFilter): an access violation
 	// (STATUS_ACCESS_VIOLATION) and an in-page error (STATUS_IN_PAGE_ERROR).
@@ -203,6 +212,7 @@ namespace
 	std::atomic<bool>          g_dataPaused{ false };  // the data went from ready to not ready
 	std::atomic<bool>          g_loading{ false };     // a save is loading
 	std::atomic<std::uint32_t> g_restarts{ 0 };        // loads and new games so far
+	std::atomic<std::uint32_t> g_dataReadies{ 0 };     // times the game's data was ready again
 	std::atomic<std::uint64_t> g_sessionLines{ 0 };
 
 	// The frame task's own state: touched by the task alone.
@@ -922,6 +932,15 @@ namespace
 	// them set again. Either way it logs once a second what held and what was undone.
 	// The only writes this build makes to the game are those two, to her own 3D, and only while
 	// the globals say so. It calls nothing in the game and writes no global.
+	//
+	// 0.3.4, the Proctor's findings as the hub's 397 folds them: F-1, the class before any write;
+	// F-2, the filled slots counted against size(); F-8, no write on a pass that walks, and the
+	// path walked again just before each write; F-3 and F-4, any lift taken off when the test or
+	// the plugin stops, the second's line under the minute's ceiling, a forgotten lift looked for
+	// again armed or not, mode 2's records kept; F-5, the globals found again when the game's data
+	// is ready again; F-6, a wandering base refused; F-10, a fault in the test turns off the test
+	// alone; S-1, a load holds the test disarmed until a kit sets a global. F-7: no change (see
+	// the carry check in PollLift).
 
 	enum class LiftChoice : std::uint32_t
 	{
@@ -943,11 +962,12 @@ namespace
 		float          z{ 0.0F };
 	};
 
-	// A class, read from its type record: its decorated name, and whether NiNode is among its
-	// bases (the record's list of bases names the class itself first).
+	// A class, read from its type record: its decorated name, and whether NiAVObject and NiNode
+	// are among its bases (the record's list of bases names the class itself first).
 	struct ClassRaw
 	{
 		char          name[kClassNameLength]{};
+		bool          isObject{ false };
 		bool          isNode{ false };
 		std::uint32_t bases{ 0 };
 	};
@@ -1019,10 +1039,20 @@ namespace
 		std::array<std::uint32_t, 3>  bits{};
 	};
 
+	// One object waiting in the world shift's walk, with the slot it was found in (0 for the node
+	// the walk starts at), read again just before a write (F-8).
+	struct ShiftEntry
+	{
+		std::uintptr_t object{ 0 };
+		std::uintptr_t slot{ 0 };
+		std::uint32_t  depth{ 0 };
+	};
+
 	// What a class read gave, kept by vtable for the session: a vtable is the class's.
 	struct ClassInfo
 	{
 		std::string name;
+		bool        isObject{ false };
 		bool        isNode{ false };
 		TypeRead    read{ TypeRead::kRead };
 	};
@@ -1031,12 +1061,19 @@ namespace
 	// after it: the three globals, or nothing.
 	std::array<std::uintptr_t, 3> g_liftGlobals{};  // node, height, mode
 	bool                          g_liftReady{ false };
+	std::uintptr_t                g_handlerSlot{ 0 };  // F-5: for finding the globals again
 
 	// The lift test's own state: touched by the frame task alone.
 	struct Lift
 	{
 		bool          off{ false };  // a check failed: the test is off for the session
+		bool          undoDue{ false };        // F-10: and any lift comes off on the next pass
+		bool          stopping{ false };       // inside that undo: a further failure only logs
+		bool          stopFailed{ false };
+		bool          stoppedAtIdle{ false };  // F-3: the undo when the plugin went idle, once
+		bool          forceLines{ false };     // F-3: that undo's lines pass the session's ceiling
 		std::uint32_t restartsSeen{ 0 };
+		std::uint32_t readiesSeen{ 0 };        // F-5
 		bool          armed{ false };
 		LiftChoice    choice{ LiftChoice::kOff };
 		float         height{ 0.0F };
@@ -1044,6 +1081,15 @@ namespace
 		float         refusedNode{ 0.0F };
 		float         refusedHeight{ 0.0F };
 		float         refusedMode{ 0.0F };
+
+		// S-1: after a load, disarmed until a kit sets a global
+		bool                         held{ false };
+		bool                         heldCaptured{ false };
+		std::array<std::uint32_t, 3> heldBits{};
+		// F-6: a base refused, disarmed until a kit sets a global
+		bool                         refusedBase{ false };
+		std::array<std::uint32_t, 3> refusedBits{};
+		std::uint32_t                climbs{ 0 };
 
 		std::uintptr_t root{ 0 };
 		bool           rootChecked{ false };
@@ -1063,21 +1109,25 @@ namespace
 		std::uintptr_t appliedVtable{ 0 };
 		std::uintptr_t appliedNameEntry{ 0 };
 		float         base{ 0.0F };
+		float         firstBase{ 0.0F };  // F-6
 		float         written{ 0.0F };
 		std::uint32_t writtenBits{ 0 };
 		float         appliedHeight{ 0.0F };
 		std::array<float, 3>     shift{};  // the world shift last applied
 		bool                     shiftCut{ false };  // the last shift stopped at kTreeObjectLimit
-		std::vector<ShiftRecord> shifted;
+		std::vector<ShiftRecord> shifted;  // kept when a mode 2 lift is forgotten (F-4)
 		std::vector<ShiftRecord> shiftedNow;
-		std::vector<std::pair<std::uintptr_t, std::uint32_t>> stack;  // the shift's walk
+		std::vector<ShiftEntry>  stack;  // the shift's walk
+		std::vector<std::pair<std::uint32_t, std::uintptr_t>> filledSlots;  // F-2: slot, object
 
-		// a mode 1 lift forgotten without its undo, kept to be taken up again (ResumeStale)
+		// a lift forgotten without its undo, kept to be taken up again (ResumeStale)
 		bool           staleValid{ false };
+		std::uint32_t  staleMode{ 1 };
 		std::uintptr_t staleNode{ 0 };
 		std::uintptr_t staleVtable{ 0 };
 		std::uintptr_t staleNameEntry{ 0 };
 		float          staleBase{ 0.0F };
+		float          staleFirstBase{ 0.0F };
 		float          staleHeight{ 0.0F };
 		std::uint32_t  staleBits{ 0 };
 
@@ -1095,6 +1145,9 @@ namespace
 		std::uint64_t checkedCarry{ 0 };
 		std::uint64_t shifts{ 0 };
 		std::uint64_t standing{ 0 };
+		std::uint64_t skipped{ 0 };        // F-1: objects not of a scene class, left alone
+		std::uint64_t moved{ 0 };          // F-8: objects gone from their slot before the write
+		std::uint64_t arraysSkipped{ 0 };  // F-2: nodes whose filled slots didn't match size()
 		std::uint64_t subtree{ 0 };
 		float         position{ 0.0F };
 	};
@@ -1238,6 +1291,7 @@ namespace
 				return TypeRead::kHierarchy;
 			}
 			a_raw.bases = count;
+			a_raw.isObject = false;
 			a_raw.isNode = false;
 			for (std::uint32_t i = 0; i < count; ++i) {
 				const auto baseDescriptor = a_image.base + *reinterpret_cast<const std::uint32_t*>(array + i * sizeof(std::uint32_t));
@@ -1247,6 +1301,9 @@ namespace
 				char baseName[kClassNameLength]{};
 				if (!CopyTypeName(a_image, a_image.base + *reinterpret_cast<const std::uint32_t*>(baseDescriptor), baseName, sizeof(baseName))) {
 					return TypeRead::kDescriptor;
+				}
+				if (std::strcmp(baseName, kObjectClass) == 0) {
+					a_raw.isObject = true;
 				}
 				if (std::strcmp(baseName, kNodeClass) == 0) {
 					a_raw.isNode = true;
@@ -1288,14 +1345,16 @@ namespace
 		}
 	}
 
-	// A node's child slots: where they start, and how many there are. Read only for an object whose
-	// class has NiNode among its bases.
-	[[nodiscard]] ReadResult ReadChildSlots(std::uintptr_t a_node, std::uintptr_t& a_slots, std::uint32_t& a_count) noexcept
+	// A node's child slots: where they start, how many there are (capacity()), and how many are
+	// filled (size(), a count and not a length: RE/NetImmerse/NiTArray.h at 15f504e, the hub's
+	// 399). Read only for an object whose class has NiNode among its bases.
+	[[nodiscard]] ReadResult ReadChildSlots(std::uintptr_t a_node, std::uintptr_t& a_slots, std::uint32_t& a_count, std::uint32_t& a_filled) noexcept
 	{
 		__try {
 			const auto& children = reinterpret_cast<RE::NiNode*>(a_node)->GetRuntimeData().children;
 			a_slots = reinterpret_cast<std::uintptr_t>(children.data());
 			a_count = children.capacity();
+			a_filled = children.size();
 			return ReadResult::kRead;
 		} __except (FaultFilter(GetExceptionCode())) {
 			return ReadResult::kFault;
@@ -1406,19 +1465,22 @@ namespace
 
 	// --- The lift test's work.
 
-	// The globals, by one walk of the game's GLOB forms at data ready. All three or none: if any
-	// is missing, the test is off for the session, with one line. False only if a read faulted
-	// (the plugin is then idle).
-	[[nodiscard]] bool FindLiftGlobals(std::uintptr_t a_handler)
+	// The globals, by one walk of the game's GLOB forms: at data ready, and on the frame task each
+	// time the game's data is ready again (F-5). All three or none: if any is missing, or a read
+	// faults, the test is off for the session, with one line, and the ground's reading goes on
+	// (F-10).
+	void FindLiftGlobals(std::uintptr_t a_handler)
 	{
+		g_liftReady = false;
+		g_liftGlobals = {};
 		std::uint32_t count = 0;
 		if (ReadGlobalCount(a_handler, count) == ReadResult::kFault) {
-			GoIdle(std::format("lift test: a read of the game's globals' count faulted: {}", FaultText()));
-			return false;
+			Write(std::format("lift test: off for the session: a read of the game's globals' count faulted: {}", FaultText()));
+			return;
 		}
 		if (count > kGlobalLimit) {
 			Write(std::format("lift test: off for the session: the game's globals number {}, past {}, so they were misread", count, kGlobalLimit));
-			return true;
+			return;
 		}
 
 		constexpr std::array<std::string_view, 3> names{ kLiftNodeGlobal, kLiftHeightGlobal, kLiftModeGlobal };
@@ -1430,8 +1492,8 @@ namespace
 			char           editorID[kEditorIDLength]{};
 			const auto     read = ReadGlobal(a_handler, i, global, formID, editorID, sizeof(editorID));
 			if (read == ReadResult::kFault) {
-				GoIdle(std::format("lift test: a read of global {} of {} faulted: {}", i, count, FaultText()));
-				return false;
+				Write(std::format("lift test: off for the session: a read of global {} of {} faulted: {}", i, count, FaultText()));
+				return;
 			}
 			if (read != ReadResult::kRead || global == 0) {
 				continue;
@@ -1454,23 +1516,35 @@ namespace
 		}
 		if (missingCount != 0) {
 			Write(std::format("lift test: off for the session: {} of its {} globals not loaded ({}); DM Test Slot is off, or holds no lift records", missingCount, names.size(), missing));
-			return true;
+			return;
 		}
 		g_liftGlobals = found;
 		g_liftReady = true;
 		Write(std::format("lift test: ready: {} is form 0x{:08X}, {} 0x{:08X}, {} 0x{:08X}; while {} is 0, only these three are read, and nothing is written", names[0], formIDs[0], names[1], formIDs[1], names[2], formIDs[2], names[0]));
-		return true;
 	}
 
-	// The test off for the session, with one line. The plugin's other reading goes on.
+	// The test off for the session, with one line: after a misread, and after any fault in the
+	// test (F-10), which no longer idles the plugin. Any lift comes off on the next pass (StopLift),
+	// and the plugin's other reading goes on. Inside that undo, a further failure only logs.
 	void LiftOff(std::string_view a_why)
 	{
-		g_lift.off = true;
-		Write(std::format("lift test: off for the session: {}", a_why));
+		auto& l = g_lift;
+		if (l.stopping) {
+			l.stopFailed = true;
+			Write(std::format("lift test: while taking the lift off: {}", a_why), l.forceLines);
+			return;
+		}
+		if (l.off) {
+			return;
+		}
+		l.off = true;
+		l.undoDue = true;
+		Write(std::format("lift test: off for the session: {}; any lift comes off on the next pass", a_why), l.forceLines);
 	}
 
-	// A class by its vtable, read once a session. False if the read faulted (the plugin is then
-	// idle); a class whose record can't be read counts as not a node, and its line says why.
+	// A class by its vtable, read once a session. False if the read faulted (the test is then off);
+	// a class whose record can't be read counts as neither a scene object nor a node, and its line
+	// says why.
 	[[nodiscard]] bool ClassOf(std::uintptr_t a_object, std::uintptr_t a_vtable, const ClassInfo*& a_info)
 	{
 		auto& classes = g_lift.classes;
@@ -1481,21 +1555,43 @@ namespace
 		ClassRaw   raw;
 		const auto read = ReadClass(g_image, a_object, raw);
 		if (read == TypeRead::kFault) {
-			GoIdle(std::format("lift test: a class read faulted: {}", FaultText()));
+			LiftOff(std::format("a class read faulted: {}", FaultText()));
 			return false;
 		}
 		ClassInfo info;
 		info.read = read;
-		info.isNode = read == TypeRead::kRead && raw.isNode;
+		info.isObject = read == TypeRead::kRead && raw.isObject;
+		info.isNode = info.isObject && raw.isNode;
 		info.name = read == TypeRead::kRead ? std::string{ raw.name } : std::format("(a class not read: {})", TypeReadText(read));
 		a_info = std::addressof(classes.emplace(a_vtable, std::move(info)).first->second);
 		return true;
 	}
 
+	// F-2: a node's slots, every one to the capacity with the empty ones skipped, as the library's
+	// own iterator walks them (NiTArray.h at 15f504e), read into filledSlots before any is followed;
+	// true if the filled ones number size(). On a mismatch nothing below the node is followed on
+	// this pass. On a fault the test goes off (l.off) and the answer is false.
+	[[nodiscard]] bool ReadFilled(std::uintptr_t a_slots, std::uint32_t a_capacity, std::uint32_t a_filled)
+	{
+		auto& l = g_lift;
+		l.filledSlots.clear();
+		for (std::uint32_t s = 0; s < a_capacity; ++s) {
+			std::uintptr_t child = 0;
+			if (ReadWord(a_slots + s * sizeof(RE::NiPointer<RE::NiAVObject>), child) == ReadResult::kFault) {
+				LiftOff(std::format("a read of a child slot faulted: {}", FaultText()));
+				return false;
+			}
+			if (child != 0) {
+				l.filledSlots.emplace_back(s, child);
+			}
+		}
+		return l.filledSlots.size() == a_filled;
+	}
+
 	// The walk: her 3D, breadth first, to kTreeDepthLimit levels and kTreeObjectLimit objects.
-	// Then the three candidates' paths, and the tree's lines if they are due. False if the plugin
-	// is idle.
-	[[nodiscard]] bool FindCandidates(std::uintptr_t a_root)
+	// Then the three candidates' paths, and the tree's lines if they are due; a quiet walk (a_quiet,
+	// while disarmed, F-4) writes no line. False if the test went off.
+	[[nodiscard]] bool FindCandidates(std::uintptr_t a_root, bool a_quiet)
 	{
 		auto& l = g_lift;
 		auto& walk = l.walk;
@@ -1507,7 +1603,7 @@ namespace
 		for (std::size_t i = 0; i < walk.size(); ++i) {
 			auto& entry = walk[i];
 			if (ReadObject(entry.object, entry.raw) == ReadResult::kFault) {
-				GoIdle(std::format("lift test: a read of an object of her 3D faulted, at depth {}: {}", entry.depth, FaultText()));
+				LiftOff(std::format("a read of an object of her 3D faulted, at depth {}: {}", entry.depth, FaultText()));
 				return false;
 			}
 			const ClassInfo* info = nullptr;
@@ -1521,25 +1617,27 @@ namespace
 			}
 			std::uintptr_t slots = 0;
 			std::uint32_t  slotCount = 0;
-			if (ReadChildSlots(entry.object, slots, slotCount) == ReadResult::kFault) {
-				GoIdle(std::format("lift test: a read of a node's child slots faulted, at depth {}: {}", entry.depth, FaultText()));
+			std::uint32_t  filled = 0;
+			if (ReadChildSlots(entry.object, slots, slotCount, filled) == ReadResult::kFault) {
+				LiftOff(std::format("a read of a node's child slots faulted, at depth {}: {}", entry.depth, FaultText()));
 				return false;
 			}
 			if (slotCount > kChildLimit) {
 				LiftOff(std::format("a node at depth {} reads {} child slots, past {}, so it was misread", entry.depth, slotCount, kChildLimit));
-				return true;
+				return false;
 			}
 			walk[i].slotCount = slotCount;
 			const auto parentDepth = walk[i].depth;
-			for (std::uint32_t s = 0; s < slotCount; ++s) {
-				std::uintptr_t child = 0;
-				if (ReadWord(slots + s * sizeof(RE::NiPointer<RE::NiAVObject>), child) == ReadResult::kFault) {
-					GoIdle(std::format("lift test: a read of a child slot faulted, at depth {}: {}", parentDepth, FaultText()));
+			if (!ReadFilled(slots, slotCount, filled)) {
+				if (l.off) {
 					return false;
 				}
-				if (child == 0) {
-					continue;
+				if (!a_quiet) {
+					Write(std::format("lift find: the node at depth {} has {} filled slots against its count of {}: nothing below it is walked on this pass", parentDepth, l.filledSlots.size(), filled));
 				}
+				continue;
+			}
+			for (const auto& [s, child] : l.filledSlots) {
 				if (walk.size() >= kTreeObjectLimit) {
 					cut = true;
 					break;
@@ -1550,7 +1648,7 @@ namespace
 
 		if (!walk.front().isNode) {
 			LiftOff(std::format("her 3D's root is a {}, not a node", walk.front().className));
-			return true;
+			return false;
 		}
 
 		// The candidates: the shallowest "Root"; the shallowest "COM" below it (anywhere, if no
@@ -1601,8 +1699,8 @@ namespace
 			path.number = *picks[n] + 1;
 		}
 
-		// The tree's lines: once a 3D, up to kMaxDumps a session.
-		if (l.dumpDue && l.dumps < kMaxDumps) {
+		// The tree's lines: once a 3D, up to kMaxDumps a session; never on a quiet walk.
+		if (!a_quiet && l.dumpDue && l.dumps < kMaxDumps) {
 			l.dumpDue = false;
 			++l.dumps;
 			std::size_t lines = 0;
@@ -1630,7 +1728,7 @@ namespace
 			const auto& path = l.paths[n];
 			found += std::format("{}{}: {}", n == 0 ? "" : "; ", kLiftNames[n], path.found ? std::format("#{} at depth {}", path.number, path.depth) : std::string{ "not found" });
 		}
-		if (found != l.lastFound) {
+		if (!a_quiet && found != l.lastFound) {
 			l.lastFound = found;
 			Write(std::format("lift find: {}", found));
 		}
@@ -1645,10 +1743,10 @@ namespace
 		return a_path.found && a_path.node == l.appliedNode && a_path.vtable == l.appliedVtable && a_path.nameEntry == l.appliedNameEntry;
 	}
 
-	// The lift forgotten without its undo: after a load or a new game, on a new 3D's root, or when
-	// its node's path fails. Nothing is written. A mode 1 lift leaves its node holding the height
-	// written, so the node's identity is kept, for ResumeStale. A mode 2 shift is left to the
-	// engine, which sets world translations again from the local ones.
+	// The lift forgotten without its undo: after a load or a new game, on a new 3D's root, when the
+	// game's data is ready again, or when its node's path fails. Nothing is written. Its node's
+	// identity is kept for ResumeStale, in either mode, and mode 2's records of what it shifted are
+	// kept too, so a lift taken up again is taken off whole and nothing is shifted twice (F-4).
 	void ForgetLift(std::string_view a_why)
 	{
 		auto& l = g_lift;
@@ -1656,24 +1754,24 @@ namespace
 			return;
 		}
 		l.applied = false;
-		l.shifted.clear();
 		const auto index = static_cast<std::size_t>(l.appliedChoice) - 1;
-		if (l.appliedMode == 1) {
-			l.staleValid = true;
-			l.staleNode = l.appliedNode;
-			l.staleVtable = l.appliedVtable;
-			l.staleNameEntry = l.appliedNameEntry;
-			l.staleBase = l.base;
-			l.staleHeight = l.appliedHeight;
-			l.staleBits = l.writtenBits;
-		}
-		Write(std::format("lift: forgotten on {} ({}): nothing is written to it{}", kLiftNames[index], a_why, l.appliedMode == 1 ? "; if the next walk finds the same node still at the height written, the lift is taken up again" : ""));
+		l.staleValid = true;
+		l.staleMode = l.appliedMode;
+		l.staleNode = l.appliedNode;
+		l.staleVtable = l.appliedVtable;
+		l.staleNameEntry = l.appliedNameEntry;
+		l.staleBase = l.base;
+		l.staleFirstBase = l.firstBase;
+		l.staleHeight = l.appliedHeight;
+		l.staleBits = l.writtenBits;
+		Write(std::format("lift: forgotten on {} ({}): nothing is written to it; if a later walk, armed or not, finds the same node{}, the lift is taken up again", kLiftNames[index], a_why, l.appliedMode == 1 ? " still at the height written" : ""), l.forceLines);
 	}
 
-	// After a walk: a forgotten mode 1 lift is taken up again if a candidate's path ends at the
-	// same node (its address, vtable and name's pool entry) and that node still holds the height
-	// written. Then the usual undo or lift goes on from it, so nothing is lifted twice. The record
-	// is used once, either way. False if the plugin is idle.
+	// After a walk, armed or not: a forgotten lift is taken up again if a candidate's path ends at
+	// the same node (its address, vtable and name's pool entry) and, for mode 1, that node still
+	// holds the height written; mode 2 brings its kept records. Then the usual undo or lift goes on
+	// from it, on a later pass, so nothing is lifted twice. The record is used once, either way.
+	// False if the test went off.
 	[[nodiscard]] bool ResumeStale()
 	{
 		auto& l = g_lift;
@@ -1686,26 +1784,29 @@ namespace
 			if (!path.found || path.node != l.staleNode || path.vtable != l.staleVtable || path.nameEntry != l.staleNameEntry) {
 				continue;
 			}
-			NodeRaw raw;
-			if (ReadNode(path.node, raw) == ReadResult::kFault) {
-				GoIdle(std::format("lift test: a read of {} faulted: {}", kLiftNames[n], FaultText()));
-				return false;
-			}
-			if (Bits(raw.localZ) != l.staleBits) {
-				Write(std::format("lift: {} found again, but its height is now {:.2f}: the forgotten lift is dropped", kLiftNames[n], raw.localZ));
-				return true;
+			if (l.staleMode == 1) {
+				NodeRaw raw;
+				if (ReadNode(path.node, raw) == ReadResult::kFault) {
+					LiftOff(std::format("a read of {} faulted: {}", kLiftNames[n], FaultText()));
+					return false;
+				}
+				if (Bits(raw.localZ) != l.staleBits) {
+					Write(std::format("lift: {} found again, but its height is now {:.2f}: the forgotten lift is dropped", kLiftNames[n], raw.localZ));
+					return true;
+				}
+				l.written = raw.localZ;
+				l.writtenBits = l.staleBits;
 			}
 			l.applied = true;
 			l.appliedChoice = static_cast<LiftChoice>(n + 1);
-			l.appliedMode = 1;
+			l.appliedMode = l.staleMode;
 			l.appliedNode = path.node;
 			l.appliedVtable = path.vtable;
 			l.appliedNameEntry = path.nameEntry;
 			l.appliedHeight = l.staleHeight;
 			l.base = l.staleBase;
-			l.written = raw.localZ;
-			l.writtenBits = l.staleBits;
-			Write(std::format("lift: {} found again, the same node still at the height written ({:.2f}): the lift is taken up again", kLiftNames[n], raw.localZ));
+			l.firstBase = l.staleFirstBase;
+			Write(std::format("lift: {} found again, the same node{}: the lift is taken up again", kLiftNames[n], l.staleMode == 1 ? " still at the height written" : ", with the records of what it shifted"));
 			return true;
 		}
 		Write("lift: the node of the forgotten lift wasn't found again: the record is dropped"sv);
@@ -1716,9 +1817,11 @@ namespace
 	// engine has set since the last pass is moved by the whole shift; one still holding what the
 	// last pass left there is moved only by any change in the shift. The undo (a_undo) moves back
 	// only the objects still holding what was left, and touches no other. Objects are reached
-	// through the child slots of nodes alone, from the node on, to kShiftDepthLimit levels and
-	// kTreeObjectLimit objects, so a record is only ever compared with an object found in her 3D
-	// on this pass. False if the plugin is idle.
+	// through the filled child slots of nodes alone (F-2), from the node on, to kShiftDepthLimit
+	// levels and kTreeObjectLimit objects, so a record is only ever compared with an object found
+	// in her 3D on this pass. An object's class is read before anything is written to it (F-1),
+	// and the slot it was found in is read again just before the write (F-8). False if the test
+	// went off.
 	[[nodiscard]] bool ShiftWorld(std::uintptr_t a_node, const std::array<float, 3>& a_shift, bool a_undo, std::uint64_t& a_undone)
 	{
 		auto& l = g_lift;
@@ -1726,18 +1829,30 @@ namespace
 		auto& stack = l.stack;
 		now.clear();
 		stack.clear();
-		stack.emplace_back(a_node, 0U);
+		stack.push_back(ShiftEntry{ a_node, 0, 0 });
 		std::ranges::sort(l.shifted, {}, &ShiftRecord::object);
 
 		while (!stack.empty() && now.size() < kTreeObjectLimit) {
-			const auto [object, depth] = stack.back();
+			const ShiftEntry entry = stack.back();
+			const auto       object = entry.object;
+			const auto       depth = entry.depth;
 			stack.pop_back();
 
 			std::uintptr_t       vtable = 0;
 			std::array<float, 3> world{};
 			if (ReadWorld(object, vtable, world) == ReadResult::kFault) {
-				GoIdle(std::format("lift test: a read for the world shift faulted: {}", FaultText()));
+				LiftOff(std::format("a read for the world shift faulted: {}", FaultText()));
 				return false;
+			}
+			// F-1: the class first; an object whose class lacks NiAVObject is neither written nor
+			// walked below.
+			const ClassInfo* info = nullptr;
+			if (!ClassOf(object, vtable, info)) {
+				return false;
+			}
+			if (!info->isObject) {
+				++l.skipped;
+				continue;
 			}
 			const auto last = std::ranges::lower_bound(l.shifted, object, {}, &ShiftRecord::object);
 			const bool standing = last != l.shifted.end() && last->object == object && last->bits[0] == Bits(world[0]) && last->bits[1] == Bits(world[1]) && last->bits[2] == Bits(world[2]);
@@ -1755,11 +1870,23 @@ namespace
 				move = a_shift;
 			}
 			if (move[0] != 0.0F || move[1] != 0.0F || move[2] != 0.0F) {
+				// F-8: the slot that led here, read again just before the write.
+				if (entry.slot != 0) {
+					std::uintptr_t still = 0;
+					if (ReadWord(entry.slot, still) == ReadResult::kFault) {
+						LiftOff(std::format("a read of a slot just before a write faulted: {}", FaultText()));
+						return false;
+					}
+					if (still != object) {
+						++l.moved;
+						continue;
+					}
+				}
 				for (std::size_t k = 0; k < 3; ++k) {
 					world[k] += move[k];
 				}
 				if (WriteWorld(object, world) == ReadResult::kFault) {
-					GoIdle(std::format("lift test: a write for the world shift faulted: {}", FaultText()));
+					LiftOff(std::format("a write for the world shift faulted: {}", FaultText()));
 					return false;
 				}
 				if (!a_undo) {
@@ -1768,28 +1895,29 @@ namespace
 			}
 			now.push_back(ShiftRecord{ object, { Bits(world[0]), Bits(world[1]), Bits(world[2]) } });
 
-			const ClassInfo* info = nullptr;
-			if (!ClassOf(object, vtable, info)) {
-				return false;
-			}
 			if (!info->isNode || depth >= kShiftDepthLimit) {
 				continue;
 			}
 			std::uintptr_t slots = 0;
 			std::uint32_t  slotCount = 0;
-			if (ReadChildSlots(object, slots, slotCount) == ReadResult::kFault) {
-				GoIdle(std::format("lift test: a read of a node's child slots faulted in the world shift: {}", FaultText()));
+			std::uint32_t  filled = 0;
+			if (ReadChildSlots(object, slots, slotCount, filled) == ReadResult::kFault) {
+				LiftOff(std::format("a read of a node's child slots faulted in the world shift: {}", FaultText()));
 				return false;
 			}
-			for (std::uint32_t s = 0; s < slotCount && s < kChildLimit; ++s) {
-				std::uintptr_t child = 0;
-				if (ReadWord(slots + s * sizeof(RE::NiPointer<RE::NiAVObject>), child) == ReadResult::kFault) {
-					GoIdle(std::format("lift test: a read of a child slot faulted in the world shift: {}", FaultText()));
+			if (slotCount > kChildLimit) {
+				LiftOff(std::format("a node in the world shift reads {} child slots, past {}, so it was misread", slotCount, kChildLimit));
+				return false;
+			}
+			if (!ReadFilled(slots, slotCount, filled)) {
+				if (l.off) {
 					return false;
 				}
-				if (child != 0) {
-					stack.emplace_back(child, depth + 1);
-				}
+				++l.arraysSkipped;
+				continue;
+			}
+			for (const auto& [slot, child] : l.filledSlots) {
+				stack.push_back(ShiftEntry{ child, slots + slot * sizeof(RE::NiPointer<RE::NiAVObject>), depth + 1 });
 			}
 		}
 		l.shiftCut = !stack.empty();
@@ -1817,7 +1945,7 @@ namespace
 		auto&      path = l.paths[index];
 		const auto verified = IsAppliedNode(path) && l.root != 0 ? VerifyPath(l.root, path) : ReadResult::kNoChain;
 		if (verified == ReadResult::kFault) {
-			GoIdle(std::format("lift test: a read along {}'s path faulted: {}", kLiftNames[index], FaultText()));
+			LiftOff(std::format("a read along {}'s path faulted: {}", kLiftNames[index], FaultText()));
 			return false;
 		}
 		if (verified != ReadResult::kRead) {
@@ -1832,27 +1960,87 @@ namespace
 			if (!ShiftWorld(path.node, l.shift, true, undone)) {
 				return false;
 			}
-			Write(std::format("lift: removed from {} ({}): {} of the {} objects shifted on the last pass still stood shifted, and were shifted back", kLiftNames[index], a_why, undone, shiftedBefore));
+			Write(std::format("lift: removed from {} ({}): {} of the {} objects shifted on the last pass still stood shifted, and were shifted back", kLiftNames[index], a_why, undone, shiftedBefore), l.forceLines);
 			return true;
 		}
 
 		NodeRaw raw;
 		if (ReadNode(path.node, raw) == ReadResult::kFault) {
-			GoIdle(std::format("lift test: a read of {} faulted: {}", kLiftNames[index], FaultText()));
+			LiftOff(std::format("a read of {} faulted: {}", kLiftNames[index], FaultText()));
 			return false;
 		}
 		if (Bits(raw.localZ) != l.writtenBits) {
-			Write(std::format("lift: removed from {} ({}): its height had been rewritten to {:.2f}, so nothing was written", kLiftNames[index], a_why, raw.localZ));
+			Write(std::format("lift: removed from {} ({}): its height had been rewritten to {:.2f}, so nothing was written", kLiftNames[index], a_why, raw.localZ), l.forceLines);
+			return true;
+		}
+		// F-8: the path once more, just before the write.
+		const auto again = VerifyPath(l.root, path);
+		if (again == ReadResult::kFault) {
+			LiftOff(std::format("a read along {}'s path faulted: {}", kLiftNames[index], FaultText()));
+			return false;
+		}
+		if (again != ReadResult::kRead) {
+			l.applied = true;
+			ForgetLift(std::format("{}, but its path failed just before the write", a_why));
 			return true;
 		}
 		if (WriteLocalZ(path.node, l.base) == ReadResult::kFault) {
-			GoIdle(std::format("lift test: the write of {}'s base faulted: {}", kLiftNames[index], FaultText()));
+			LiftOff(std::format("the write of {}'s base faulted: {}", kLiftNames[index], FaultText()));
 			return false;
 		}
 		path.lastBits = Bits(l.base);
 		path.lastZ = l.base;
-		Write(std::format("lift: removed from {} ({}): its base height {:.2f} written back", kLiftNames[index], a_why, l.base));
+		Write(std::format("lift: removed from {} ({}): its base height {:.2f} written back", kLiftNames[index], a_why, l.base), l.forceLines);
 		return true;
+	}
+
+	// The undo when the test goes off (F-10) or the plugin goes idle (F-3), on her 3D read afresh,
+	// and only if it's the 3D the lift was put on. A failure inside it only logs. A forgotten lift
+	// no walk has found can't be looked for here; a load or a rebuilt 3D clears it.
+	void StopLift(std::string_view a_why)
+	{
+		auto& l = g_lift;
+		if (!l.applied) {
+			if (l.staleValid) {
+				Write(std::format("lift test: {}: a lift forgotten earlier can't be looked for now; a load or a rebuilt 3D clears it", a_why), l.forceLines);
+			}
+			return;
+		}
+		l.stopping = true;
+		l.stopFailed = false;
+		std::uintptr_t player = 0;
+		std::uintptr_t root = 0;
+		float          position = 0.0F;
+		const bool     same = ReadWord(g_playerSlot, player) == ReadResult::kRead && player != 0 && ReadScene(player, root, position) == ReadResult::kRead && root == l.root;
+		if (!same) {
+			l.applied = false;
+			Write(std::format("lift test: {}: her 3D isn't the one the lift was put on, so nothing was written; a load or a rebuilt 3D clears it", a_why), l.forceLines);
+		} else if (!RemoveLift(a_why) || l.stopFailed) {
+			l.applied = false;
+			Write(std::format("lift test: {}: the lift couldn't be taken off; a load or a rebuilt 3D clears it", a_why), l.forceLines);
+		}
+		l.stopping = false;
+	}
+
+	// F-3: once, when the whole plugin goes idle for any reason (the line budget, a fault, a failed
+	// check), any lift comes off first, its lines past the ceiling; so does one whose undo was
+	// still due when the test went off (F-10). Nothing is read or written after this.
+	void StopLiftAtIdle() noexcept
+	{
+		auto& l = g_lift;
+		if (l.stoppedAtIdle) {
+			return;
+		}
+		l.stoppedAtIdle = true;
+		try {
+			if (!g_liftReady || !l.applied) {
+				return;
+			}
+			l.forceLines = true;
+			StopLift("the plugin went idle"sv);
+			l.forceLines = false;
+		} catch (...) {
+		}
 	}
 
 	// The globals' values as the test takes them: the node as 0 to 3, the height within
@@ -1895,12 +2083,15 @@ namespace
 		l.checkedCarry = 0;
 		l.shifts = 0;
 		l.standing = 0;
+		l.skipped = 0;
+		l.moved = 0;
+		l.arraysSkipped = 0;
 		for (auto& path : l.paths) {
 			path.changes = 0;
 		}
 	}
 
-	// The second's line, while the test is armed.
+	// The second's line, while the test is armed, under the minute's ceiling (F-3).
 	void LogLiftSecond(std::chrono::steady_clock::time_point a_now)
 	{
 		auto& l = g_lift;
@@ -1924,7 +2115,7 @@ namespace
 		} else if (l.mode == 1) {
 			lift = std::format("{} +{:.2f} by {}, base {:.2f}: {} writes, {} found rewritten, the world carried it on {} of {}", kLiftNames[static_cast<std::size_t>(l.choice) - 1], l.height, ModeText(l.mode), l.base, l.writes, l.overwritten, l.carried, l.checkedCarry);
 		} else {
-			lift = std::format("{} +{:.2f} by {}: {} objects{}, {} shifts, {} found still shifted", kLiftNames[static_cast<std::size_t>(l.choice) - 1], l.height, ModeText(l.mode), l.subtree, l.shiftCut ? " (cut at the limit)" : "", l.shifts, l.standing);
+			lift = std::format("{} +{:.2f} by {}: {} objects{}, {} shifts, {} found still shifted, {} not of a scene class, {} gone from their slot, {} nodes' slots not matching their count", kLiftNames[static_cast<std::size_t>(l.choice) - 1], l.height, ModeText(l.mode), l.subtree, l.shiftCut ? " (cut at the limit)" : "", l.shifts, l.standing, l.skipped, l.moved, l.arraysSkipped);
 		}
 
 		std::string watch;
@@ -1935,8 +2126,11 @@ namespace
 			heights += std::format("{}{} {}", n == 0 ? "" : ", ", kLiftNames[n], path.found ? std::format("{:.2f}", path.lastZ) : std::string{ "-" });
 		}
 
-		Write(std::format("lift: {:.1f} seconds, {} passes, {} without her 3D | {} | changed: {} | local heights: {}, her position {:.2f}",
-			seconds.count(), l.passes, l.noScene, lift, watch, heights, l.position));
+		// F-3: under the minute's ceiling, like the ground's lines.
+		if (MinuteAllows()) {
+			Write(std::format("lift: {:.1f} seconds, {} passes, {} without her 3D | {} | changed: {} | local heights: {}, her position {:.2f}",
+				seconds.count(), l.passes, l.noScene, lift, watch, heights, l.position));
+		}
 
 		l.secondStarts = a_now;
 		ResetSecond();
@@ -1948,35 +2142,90 @@ namespace
 	void PollLift(std::chrono::steady_clock::time_point a_now)
 	{
 		auto& l = g_lift;
-		if (!g_liftReady || l.off) {
+		if (!g_liftReady) {
+			return;
+		}
+		// F-10: off after a fault or a misread; any lift comes off on the next pass, once.
+		if (l.off) {
+			if (l.undoDue) {
+				l.undoDue = false;
+				StopLift("the lift test went off"sv);
+			}
 			return;
 		}
 		// A load in progress, or game data gone from ready: nothing is read until it ends.
 		if (g_loading.load(std::memory_order_acquire) || g_dataPaused.load(std::memory_order_acquire)) {
 			return;
 		}
-		// After a load or a new game, her 3D is rebuilt: a lift on the old one is forgotten, and
-		// the candidates are walked for again.
+		// F-5: when the game's data is ready again, the globals are found again before any read
+		// through them, and a lift on the old 3D is forgotten.
+		if (const auto readies = g_dataReadies.load(std::memory_order_acquire); readies != l.readiesSeen) {
+			l.readiesSeen = readies;
+			ForgetLift("the game's data was loaded again"sv);
+			l.root = 0;
+			l.findDue = true;
+			l.dumpDue = true;
+			std::uintptr_t handler = 0;
+			if (ReadWord(g_handlerSlot, handler) == ReadResult::kFault || handler == 0) {
+				g_liftReady = false;
+				Write("lift test: off for the session: TESDataHandler's slot couldn't be read when the game's data was ready again"sv);
+				return;
+			}
+			FindLiftGlobals(handler);
+			if (!g_liftReady) {
+				return;
+			}
+		}
+		// After a load or a new game, her 3D is rebuilt: a lift on the old one is forgotten, the
+		// candidates are walked for again, and the test holds until a kit sets a global (S-1).
 		if (const auto restarts = g_restarts.load(std::memory_order_acquire); restarts != l.restartsSeen) {
 			l.restartsSeen = restarts;
 			ForgetLift("a load or a new game"sv);
 			l.root = 0;
 			l.findDue = true;
 			l.dumpDue = true;
+			l.held = true;
+			l.heldCaptured = false;
 		}
 
 		float node = 0.0F;
 		float height = 0.0F;
 		float mode = 0.0F;
 		if (ReadLiftGlobals(node, height, mode) == ReadResult::kFault) {
-			GoIdle(std::format("lift test: a read of its globals faulted: {}", FaultText()));
+			LiftOff(std::format("a read of its globals faulted: {}", FaultText()));
 			return;
 		}
+		// S-1: a save holds the globals as they were set, so after a load the test stays disarmed
+		// until a kit changes one (LX0, then the step's kit). A refused base (F-6) holds the same
+		// way.
+		const std::array<std::uint32_t, 3> globalBits{ Bits(node), Bits(height), Bits(mode) };
+		if (l.held) {
+			if (!l.heldCaptured) {
+				l.heldCaptured = true;
+				l.heldBits = globalBits;
+				if (node == 0.0F) {
+					l.held = false;
+				} else {
+					Write(std::format("lift test: held after the load: the save holds node {}, height {}, mode {}; nothing is lifted until a kit sets a global (LX0, then the step's kit)", node, height, mode));
+				}
+			} else if (globalBits != l.heldBits) {
+				l.held = false;
+				Write("lift test: a global was set: the hold after the load is off"sv);
+			}
+		}
+		if (l.refusedBase && globalBits != l.refusedBits) {
+			l.refusedBase = false;
+			Write("lift test: a global was set: the refusal is off"sv);
+		}
+
 		LiftChoice    choice = LiftChoice::kOff;
 		float         lift = 0.0F;
 		std::uint32_t modeNow = 1;
 		TakeGlobals(node, height, mode, choice, lift, modeNow);
-		if (choice == LiftChoice::kOff && !l.armed) {
+		if (l.held || l.refusedBase) {
+			choice = LiftChoice::kOff;
+		}
+		if (choice == LiftChoice::kOff && !l.armed && !l.applied && !l.staleValid) {
 			return;
 		}
 
@@ -1984,13 +2233,13 @@ namespace
 		// candidates are walked for again.
 		std::uintptr_t player = 0;
 		if (ReadWord(g_playerSlot, player) == ReadResult::kFault) {
-			GoIdle(std::format("lift test: a read of PlayerCharacter's singleton slot faulted: {}", FaultText()));
+			LiftOff(std::format("a read of PlayerCharacter's singleton slot faulted: {}", FaultText()));
 			return;
 		}
 		std::uintptr_t root = 0;
 		const auto     scene = player != 0 ? ReadScene(player, root, l.position) : ReadResult::kNoChain;
 		if (scene == ReadResult::kFault) {
-			GoIdle(std::format("lift test: a read of her 3D's root faulted: {}", FaultText()));
+			LiftOff(std::format("a read of her 3D's root faulted: {}", FaultText()));
 			return;
 		}
 		const bool haveRoot = scene == ReadResult::kRead;
@@ -2004,18 +2253,26 @@ namespace
 			l.dumpDue = true;
 		}
 
+		// Disarmed: the lift comes off; a lift forgotten earlier is looked for by a quiet walk, and
+		// taken off on a later pass if it's found (F-4).
 		if (choice == LiftChoice::kOff) {
-			l.armed = false;
-			l.secondStarted = false;
-			if (haveRoot) {
-				if (!RemoveLift("the test was disarmed"sv)) {
-					return;
-				}
-			} else {
-				ForgetLift("the test was disarmed while she had no 3D"sv);
+			if (l.armed) {
+				l.armed = false;
+				l.secondStarted = false;
+				ResetSecond();
+				Write(std::format("lift test: disarmed ({}): only the three globals are read, and nothing is written, once any lift is off", l.held ? "held after a load" : l.refusedBase ? "a base was refused" : "DMT_Lift1_Node is 0"));
 			}
-			ResetSecond();
-			Write(std::format("lift test: disarmed ({} is 0): only the three globals are read, and nothing is written", kLiftNodeGlobal));
+			if (l.applied) {
+				if (haveRoot) {
+					static_cast<void>(RemoveLift("the test is disarmed"sv));
+				} else {
+					ForgetLift("the test was disarmed while she had no 3D"sv);
+				}
+				return;
+			}
+			if (l.staleValid && haveRoot && FindCandidates(root, true)) {
+				static_cast<void>(ResumeStale());
+			}
 			return;
 		}
 		if (!l.armed || choice != l.choice || Bits(lift) != Bits(l.height) || modeNow != l.mode) {
@@ -2033,7 +2290,8 @@ namespace
 		}
 
 		// The candidates' paths, checked on every pass. A walk is due after a load or on a new 3D,
-		// at once when a path fails, and once a second while a candidate stays missing.
+		// at once when a path fails, and once a second while a candidate stays missing. Nothing is
+		// written on a pass that walks (F-8).
 		for (std::size_t n = 0; n < l.paths.size(); ++n) {
 			auto& path = l.paths[n];
 			if (!path.found) {
@@ -2041,7 +2299,7 @@ namespace
 			}
 			const auto verified = VerifyPath(root, path);
 			if (verified == ReadResult::kFault) {
-				GoIdle(std::format("lift test: a read along {}'s path faulted: {}", kLiftNames[n], FaultText()));
+				LiftOff(std::format("a read along {}'s path faulted: {}", kLiftNames[n], FaultText()));
 				return;
 			}
 			if (verified == ReadResult::kRead) {
@@ -2057,15 +2315,14 @@ namespace
 		if (l.findDue || (missing && a_now - l.lastFind >= std::chrono::seconds(1))) {
 			l.findDue = false;
 			l.lastFind = a_now;
-			if (!FindCandidates(root) || l.off) {
+			if (!FindCandidates(root, false)) {
 				return;
 			}
 			if (l.applied && !IsAppliedNode(l.paths[static_cast<std::size_t>(l.appliedChoice) - 1])) {
 				ForgetLift("the walk found no node, or another node, by its name"sv);
 			}
-			if (!ResumeStale()) {
-				return;
-			}
+			static_cast<void>(ResumeStale());
+			return;
 		}
 
 		// The watch: each candidate's local height, and whether it changed since the last pass.
@@ -2078,7 +2335,7 @@ namespace
 				continue;
 			}
 			if (ReadNode(path.node, raws[n]) == ReadResult::kFault) {
-				GoIdle(std::format("lift test: a read of {} faulted: {}", kLiftNames[n], FaultText()));
+				LiftOff(std::format("a read of {} faulted: {}", kLiftNames[n], FaultText()));
 				return;
 			}
 			const auto bits = Bits(raws[n].localZ);
@@ -2091,15 +2348,11 @@ namespace
 			path.lastZ = raws[n].localZ;
 		}
 
-		// A new node, a new means or a height of 0 undoes the lift first.
+		// A new node, a new means or a height of 0 takes the lift off; a new lift waits for the
+		// next pass.
 		if (l.applied && (l.appliedChoice != l.choice || l.appliedMode != l.mode || l.height == 0.0F)) {
-			if (!RemoveLift(l.height == 0.0F ? "the height is 0"sv : "the node or the means changed"sv)) {
-				return;
-			}
-			if (l.paths[chosen].found && ReadNode(l.paths[chosen].node, raws[chosen]) == ReadResult::kFault) {
-				GoIdle(std::format("lift test: a read of {} faulted: {}", kLiftNames[chosen], FaultText()));
-				return;
-			}
+			static_cast<void>(RemoveLift(l.height == 0.0F ? "the height is 0"sv : "the node or the means changed"sv));
+			return;
 		}
 		if (l.height == 0.0F || !l.paths[chosen].found) {
 			return;
@@ -2110,6 +2363,10 @@ namespace
 		if (l.mode == 1) {
 			// Did the world the engine built since the last write carry the lift? The node's
 			// height above its parent, against the height the written local translation gives.
+			// F-7, kept (the hub's 399): the library at 15f504e multiplies a matrix by a point
+			// row by row (src/RE/NetImmerse/NiMatrix3.cpp, lines 77 to 83), so a local
+			// translation's world height is the parent's third row dotted with it, and the world
+			// direction of local up, in mode 2 below, is the parent's third column.
 			if (l.applied && raw.hasParent) {
 				const auto expected = raw.parentScale * (raw.parentRow2[0] * raw.localX + raw.parentRow2[1] * raw.localY + raw.parentRow2[2] * l.written);
 				++l.checkedCarry;
@@ -2120,15 +2377,38 @@ namespace
 			const auto bits = Bits(raw.localZ);
 			if (!l.applied) {
 				l.base = raw.localZ;
+				l.firstBase = l.base;
+				l.climbs = 0;
 			} else if (bits != l.writtenBits) {
+				// F-6: a base taken again mustn't climb by the lift pass after pass, nor wander
+				// far from the first one seen; either way it's refused, and the lift comes off.
 				++l.overwritten;
-				l.base = raw.localZ;
+				const float found = raw.localZ;
+				l.climbs = std::fabs(l.height) > kWorldTolerance && std::fabs((found - l.base) - l.height) <= kClimbShare * std::fabs(l.height) ? l.climbs + 1 : 0;
+				if (l.climbs >= kClimbPasses || std::fabs(found - l.firstBase) > kBaseWander) {
+					Write(std::format("lift: refused on {}: its base went from {:.2f} (first seen {:.2f}) to {:.2f}, {}; disarmed until a kit sets a global", kLiftNames[chosen], l.base, l.firstBase, found, l.climbs >= kClimbPasses ? std::format("climbing by the lift {} passes running", l.climbs) : std::format("more than {} units from the first", kBaseWander)));
+					l.refusedBase = true;
+					l.refusedBits = globalBits;
+					static_cast<void>(RemoveLift("its base was refused"sv));
+					return;
+				}
+				l.base = found;
 			} else if (Bits(l.appliedHeight) == Bits(l.height)) {
 				return;  // still as written
 			}
 			const float target = l.base + l.height;
+			// F-8: the path once more, just before the write.
+			const auto again = VerifyPath(root, path);
+			if (again != ReadResult::kRead) {
+				if (again == ReadResult::kFault) {
+					LiftOff(std::format("a read along {}'s path faulted: {}", kLiftNames[chosen], FaultText()));
+				} else {
+					l.findDue = true;
+				}
+				return;
+			}
 			if (WriteLocalZ(path.node, target) == ReadResult::kFault) {
-				GoIdle(std::format("lift test: the write of {}'s height faulted: {}", kLiftNames[chosen], FaultText()));
+				LiftOff(std::format("the write of {}'s height faulted: {}", kLiftNames[chosen], FaultText()));
 				return;
 			}
 			if (!l.applied) {
@@ -2152,10 +2432,18 @@ namespace
 		for (std::size_t k = 0; k < 3; ++k) {
 			shift[k] = raw.hasParent ? raw.parentScale * l.height * raw.parentColumn2[k] : (k == 2 ? l.height : 0.0F);
 		}
+		// F-8: the path once more, just before the shift.
+		const auto again = VerifyPath(root, path);
+		if (again != ReadResult::kRead) {
+			if (again == ReadResult::kFault) {
+				LiftOff(std::format("a read along {}'s path faulted: {}", kLiftNames[chosen], FaultText()));
+			} else {
+				l.findDue = true;
+			}
+			return;
+		}
 		if (!l.applied) {
-			l.shifted.clear();
-			l.shift = {};
-			Write(std::format("lift: applied to {} by {}: the shift ({:.2f}, {:.2f}, {:.2f})", kLiftNames[chosen], ModeText(2), shift[0], shift[1], shift[2]));
+			Write(std::format("lift: applied to {} by {}: the shift ({:.2f}, {:.2f}, {:.2f}){}", kLiftNames[chosen], ModeText(2), shift[0], shift[1], shift[2], l.shifted.empty() ? "" : std::format(", over {} records kept from before", l.shifted.size())));
 		}
 		std::uint64_t undone = 0;
 		if (!ShiftWorld(path.node, shift, false, undone)) {
@@ -2293,6 +2581,7 @@ namespace
 	void Poll() noexcept
 	{
 		if (g_idle.load(std::memory_order_acquire)) {
+			StopLiftAtIdle();  // F-3: once, any lift off first
 			return;
 		}
 		try {
@@ -2384,9 +2673,8 @@ namespace
 			if (!BuildMaterialMap(handler)) {
 				return;
 			}
-			if (!FindLiftGlobals(handler)) {
-				return;
-			}
+			g_handlerSlot = *handlerSlot;
+			FindLiftGlobals(handler);
 
 			g_playerSlot = *playerSlot;
 			if (!RegisterFrameTask()) {
@@ -2414,8 +2702,11 @@ namespace
 			return;
 		}
 		if (g_dataDone.exchange(true, std::memory_order_acq_rel)) {
-			if (g_dataPaused.exchange(false, std::memory_order_acq_rel)) {
-				Write("game data: ready again; the reading resumes, with the map it has"sv);
+			if (g_dataPaused.load(std::memory_order_acquire)) {
+				// F-5: counted before the pause ends, so the pass that sees it over sees the count.
+				g_dataReadies.fetch_add(1, std::memory_order_acq_rel);
+				g_dataPaused.store(false, std::memory_order_release);
+				Write("game data: ready again; the reading resumes, with the map it has, and the lift test finds its globals again"sv);
 			}
 			return;
 		}
