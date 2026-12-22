@@ -1,5 +1,5 @@
 // Skin in the Game: Underfoot, stage A: the log only, with the lift test (0.3.3, folded in 0.3.4
-// and 0.3.5), and lift test 2a's reads (0.3.6).
+// and 0.3.5), and lift test 2a's reads (0.3.6; 0.3.7 walks her 3D deeper, to reach her toes).
 //
 // What this build does (the hub's spec, revised by its entry 136, fixed by its 177 and 184 after
 // Proctor's two reviews, 28 and 29 November 2026): it declares itself to the Script Extender and
@@ -106,7 +106,7 @@ namespace
 	constexpr std::uint32_t    kBaseLimit = 64;           // a class's bases in its type record
 	constexpr float            kLiftLimit = 20.0F;        // units, either way
 	constexpr std::size_t      kTreeObjectLimit = 1024;
-	constexpr std::uint32_t    kTreeDepthLimit = 8;
+	constexpr std::uint32_t    kTreeDepthLimit = 32;      // 0.3.7: 8 stopped short of her toes
 	constexpr std::uint32_t    kShiftDepthLimit = 32;
 	constexpr std::uint32_t    kChildLimit = 1024;        // a node's child slots: more is a misread
 	constexpr std::uint32_t    kDumpDepth = 4;
