@@ -1,5 +1,6 @@
 // Skin in the Game: Underfoot, stage A: the log only, with the lift test (0.3.3, folded in 0.3.4
-// and 0.3.5), and lift test 2a's reads (0.3.6; 0.3.7 walks her 3D deeper, to reach her toes).
+// and 0.3.5), lift test 2a's reads (0.3.6; 0.3.7 walks her 3D deeper, to reach her toes), and
+// lift test 2's narrower shifts (0.3.8).
 //
 // What this build does (the hub's spec, revised by its entry 136, fixed by its 177 and 184 after
 // Proctor's two reviews, 28 and 29 November 2026): it declares itself to the Script Extender and
@@ -32,6 +33,17 @@
 // nodes the walk found. The third, by the hub's 427, is her foot and toe bones' lowest heights
 // above her position, each second of the watch. It still hooks nothing and calls nothing in the
 // game; its only writes are 0.3.5's two, unchanged.
+//
+// 0.3.8 (22 December 2026) follows the control run (Glenn's 2): the world shift of Root by -10
+// makes the game hold her 10 units higher. That shift moves all 239 objects below Root, so while
+// the world is frozen (the console, the frozen camera) it shows, and hides the lift. Two new modes
+// shift less, to find out what the game reads: mode 3 the chosen node alone, and mode 4 the node
+// and everything below it but COM's branch, which is her drawn body. Both write what mode 2
+// writes, a world translation in her own 3D, to fewer objects, with its checks, its records and
+// its undo. The second's line also gives the lowest and highest her position stood that second,
+// her camera's state and her movement bits, so that a log says by itself whether she was in first
+// person or sprinting. Those are plain reads, and it still hooks nothing and calls nothing in the
+// game.
 //
 // The three conditions it answers (adopted 26 November 2026): fail safe; the IDs checked against
 // 1.10.984 first; read-only and minimal. The lift test departs from the third only while it's
@@ -76,6 +88,12 @@ namespace
 	// member is the pointer) and TESDataHandler.h line 97 (a slot holding the pointer).
 	constexpr NamedID kPlayerSlot{ "PlayerCharacter's singleton"sv, 2690919 };
 	constexpr NamedID kHandlerSlot{ "TESDataHandler's singleton"sv, 2688883 };
+	// 0.3.8: PlayerCamera's singleton (TESCamera.h line 195, a slot holding the pointer), for the
+	// lift test's log alone: if it can't be resolved or read, the log says the camera isn't read,
+	// and nothing goes idle.
+	constexpr NamedID kCameraSlot{ "PlayerCamera's singleton"sv, 2688801 };
+	constexpr char    kCameraClass[] = ".?AVPlayerCamera@@";
+	constexpr std::array<std::string_view, 13> kCameraStates{ "first person"sv, "auto vanity"sv, "VATS"sv, "free"sv, "iron sights"sv, "a transition"sv, "tween"sv, "animated"sv, "third person"sv, "furniture"sv, "mount"sv, "bleedout"sv, "dialogue"sv };  // the library's CameraState
 
 	constexpr std::size_t   kPeekBefore = 16;
 	constexpr std::size_t   kPeekAt = 32;
@@ -1249,7 +1267,7 @@ namespace
 		std::array<bool, 4>     footHave{};     // this second's
 		std::uint64_t           footLost{ 0 };  // this second's passes that lost a foot's path
 
-		// the lift as applied: by the local write (mode 1) or the world shift (mode 2)
+		// the lift as applied: by the local write (mode 1) or a world shift (modes 2 to 4)
 		bool          applied{ false };
 		LiftChoice    appliedChoice{ LiftChoice::kOff };
 		std::uint32_t appliedMode{ 1 };
@@ -1317,14 +1335,37 @@ namespace
 		std::uint64_t        treeRootChanges{ 0 };  // this second's
 		std::uint64_t        treeComChanges{ 0 };
 		std::uint64_t        treeMismatches{ 0 };
+
+		// 0.3.8: this second's lowest and highest position, her camera and her movement bits
+		bool           stanceHave{ false };
+		float          positionLow{ 0.0F };
+		float          positionHigh{ 0.0F };
+		std::uintptr_t camera{ 0 };          // the camera whose class was checked last
+		bool           cameraGood{ false };  // and whether it was PlayerCamera's
+		bool           cameraOff{ false };   // a read of it faulted: not read again this session
+		bool           cameraHave{ false };
+		std::uint32_t  cameraState{ 0 };
+		bool           movesHave{ false };
+		std::uint32_t  movesNow{ 0 };
+		std::uint32_t  movesSeen{ 0 };  // every bit seen this second
 	};
 	Lift g_lift;
+	std::uintptr_t g_cameraSlot{ 0 };  // 0.3.8: 0 when the camera's slot couldn't be resolved
 
 	constexpr std::array<std::string_view, 3> kLiftNames{ "Root"sv, "COM"sv, "the 3D's root"sv };
 
 	[[nodiscard]] std::string_view ModeText(std::uint32_t a_mode) noexcept
 	{
-		return a_mode == 2 ? "mode 2 (the world shift)"sv : "mode 1 (the local write)"sv;
+		switch (a_mode) {
+		case 2:
+			return "mode 2 (the world shift)"sv;
+		case 3:
+			return "mode 3 (the node's own world alone)"sv;
+		case 4:
+			return "mode 4 (the world shift without COM's branch)"sv;
+		default:
+			return "mode 1 (the local write)"sv;
+		}
 	}
 
 	[[nodiscard]] std::uint32_t Bits(float a_value) noexcept
@@ -1646,6 +1687,35 @@ namespace
 				}
 			}
 			a_raw.name[length] = '\0';
+			return ReadResult::kRead;
+		} __except (FaultFilter(GetExceptionCode())) {
+			return ReadResult::kFault;
+		}
+	}
+
+	// 0.3.8: her camera's state, a CameraState of the library's (TESCamera.h). Read only after the
+	// camera's class has passed its check. kNoChain with no state set.
+	[[nodiscard]] ReadResult ReadCameraState(std::uintptr_t a_camera, std::uint32_t& a_state) noexcept
+	{
+		__try {
+			const auto state = reinterpret_cast<const RE::TESCamera*>(a_camera)->currentState.get();
+			if (!state) {
+				return ReadResult::kNoChain;
+			}
+			a_state = state->id.underlying();
+			return ReadResult::kRead;
+		} __except (FaultFilter(GetExceptionCode())) {
+			return ReadResult::kFault;
+		}
+	}
+
+	// 0.3.8: her movement bits, ActorState's 14 (the library's Actor.h, moveMode). The library
+	// doesn't name them, so they're logged as a number.
+	[[nodiscard]] ReadResult ReadMoves(std::uintptr_t a_player, std::uint32_t& a_moves) noexcept
+	{
+		__try {
+			const RE::ActorState* state = reinterpret_cast<const RE::PlayerCharacter*>(a_player);
+			a_moves = state->moveMode;
 			return ReadResult::kRead;
 		} __except (FaultFilter(GetExceptionCode())) {
 			return ReadResult::kFault;
@@ -2105,9 +2175,13 @@ namespace
 	// in her 3D on this pass. An object's class is read before anything is written to it (F-1),
 	// and the slot it was found in is read again just before the write (F-8). False if the test
 	// went off.
-	[[nodiscard]] bool ShiftWorld(std::uintptr_t a_node, const std::array<float, 3>& a_shift, bool a_undo, std::uint64_t& a_undone)
+	// 0.3.8, a_mode: mode 3 stops at the node itself, and mode 4 leaves out COM and what's below it.
+	// The undo takes the mode the lift was applied by.
+	[[nodiscard]] bool ShiftWorld(std::uintptr_t a_node, const std::array<float, 3>& a_shift, bool a_undo, std::uint64_t& a_undone, std::uint32_t a_mode)
 	{
-		auto& l = g_lift;
+		auto&      l = g_lift;
+		const auto depthLimit = a_mode == 3 ? 0U : kShiftDepthLimit;
+		const auto leftOut = a_mode == 4 ? l.paths[1].node : std::uintptr_t{ 0 };
 		auto& now = l.shiftedNow;
 		auto& stack = l.stack;
 		now.clear();
@@ -2184,7 +2258,7 @@ namespace
 			}
 			now.push_back(ShiftRecord{ object, { Bits(world[0]), Bits(world[1]), Bits(world[2]) } });
 
-			if (!info->isNode || depth >= kShiftDepthLimit) {
+			if (!info->isNode || depth >= depthLimit) {
 				continue;
 			}
 			std::uintptr_t slots = 0;
@@ -2207,7 +2281,9 @@ namespace
 				continue;
 			}
 			for (const auto& [slot, child] : l.filledSlots) {
-				stack.push_back(ShiftEntry{ child, slots + slot * sizeof(RE::NiPointer<RE::NiAVObject>), depth + 1 });
+				if (child != leftOut) {
+					stack.push_back(ShiftEntry{ child, slots + slot * sizeof(RE::NiPointer<RE::NiAVObject>), depth + 1 });
+				}
 			}
 		}
 		l.shiftCut = !stack.empty();
@@ -2245,10 +2321,10 @@ namespace
 		// F-16(d): the lift stays marked as applied until its undo has worked, so a fault part-way
 		// leaves it for the next pass's undo.
 
-		if (l.appliedMode == 2) {
+		if (l.appliedMode != 1) {
 			std::uint64_t undone = 0;
 			const auto    shiftedBefore = l.shifted.size();
-			if (!ShiftWorld(path.node, l.shift, true, undone)) {
+			if (!ShiftWorld(path.node, l.shift, true, undone, l.appliedMode)) {
 				return false;
 			}
 			l.applied = false;
@@ -2370,15 +2446,15 @@ namespace
 			Write(std::format("lift test: {} reads {}, past {} units either way: taken as 0", kLiftHeightGlobal, a_height, kLiftLimit));
 		}
 		a_modeOut = 1;
-		if (std::isfinite(a_mode) && a_mode > 1.5F && a_mode < 2.5F) {
-			a_modeOut = 2;
+		if (std::isfinite(a_mode) && a_mode > 1.5F && a_mode < 4.5F) {
+			a_modeOut = static_cast<std::uint32_t>(std::lround(a_mode));
 		} else if (!(std::isfinite(a_mode) && a_mode > -0.5F && a_mode < 1.5F)) {
 			// F-17: a refused mode takes any standing lift off, as a refused node or height does
 			// (the hub's G-5): the node stays chosen and watched, with no lift.
 			a_lift = 0.0F;
 			if (Bits(a_mode) != Bits(l.refusedMode)) {
 				l.refusedMode = a_mode;
-				Write(std::format("lift test: {} reads {}, not 1 or 2: no lift until it does, and any standing lift comes off", kLiftModeGlobal, a_mode));
+				Write(std::format("lift test: {} reads {}, not 1, 2, 3 or 4: no lift until it does, and any standing lift comes off", kLiftModeGlobal, a_mode));
 			}
 		}
 	}
@@ -2402,6 +2478,8 @@ namespace
 		l.treeRootChanges = 0;  // 0.3.6
 		l.treeComChanges = 0;
 		l.treeMismatches = 0;
+		l.stanceHave = false;  // 0.3.8
+		l.movesSeen = 0;
 		l.footHave = {};  // 0.3.6, by the hub's 427
 		l.footLost = 0;
 		for (auto& path : l.paths) {
@@ -2432,9 +2510,9 @@ namespace
 		} else if (l.height == 0.0F) {
 			lift = std::format("{} chosen, no lift (height 0)", kLiftNames[static_cast<std::size_t>(l.choice) - 1]);
 		} else if (l.mode == 1) {
-			lift = std::format("{} +{:.2f} by {}, base {:.2f}: {} writes, {} found rewritten, the world carried it on {} of {}", kLiftNames[static_cast<std::size_t>(l.choice) - 1], l.height, ModeText(l.mode), l.base, l.writes, l.overwritten, l.carried, l.checkedCarry);
+			lift = std::format("{} {:+.2f} by {}, base {:.2f}: {} writes, {} found rewritten, the world carried it on {} of {}", kLiftNames[static_cast<std::size_t>(l.choice) - 1], l.height, ModeText(l.mode), l.base, l.writes, l.overwritten, l.carried, l.checkedCarry);
 		} else {
-			lift = std::format("{} +{:.2f} by {}: {} objects{}, {} shifts, {} found still shifted, {} not of a scene class, {} gone from their slot, {} nodes' slots not matching their count, {} not finite", kLiftNames[static_cast<std::size_t>(l.choice) - 1], l.height, ModeText(l.mode), l.subtree, l.shiftCut ? " (cut at the limit)" : "", l.shifts, l.standing, l.skipped, l.moved, l.arraysSkipped, l.notFinite);
+			lift = std::format("{} {:+.2f} by {}: {} objects{}, {} shifts, {} found still shifted, {} not of a scene class, {} gone from their slot, {} nodes' slots not matching their count, {} not finite", kLiftNames[static_cast<std::size_t>(l.choice) - 1], l.height, ModeText(l.mode), l.subtree, l.shiftCut ? " (cut at the limit)" : "", l.shifts, l.standing, l.skipped, l.moved, l.arraysSkipped, l.notFinite);
 		}
 
 		std::string watch;
@@ -2470,10 +2548,16 @@ namespace
 			feetText += std::format("; {} passes lost a foot's path", l.footLost);
 		}
 
+		// 0.3.8: her position's span this second, her camera and her movement bits.
+		const auto stanceText = std::format("{}; camera {}; movement bits {}",
+			l.stanceHave ? std::format("her position {:.2f} to {:.2f}", l.positionLow, l.positionHigh) : std::string{ "her position not read" },
+			!l.cameraHave ? std::string{ "not read" } : l.cameraState < kCameraStates.size() ? std::string{ kCameraStates[l.cameraState] } : std::format("state {}", l.cameraState),
+			l.movesHave ? std::format("0x{:04X} now, 0x{:04X} seen", l.movesNow, l.movesSeen) : std::string{ "not read" });
+
 		// F-3: under the minute's ceiling, like the ground's lines, with its own reserve (F-20).
 		if (MinuteAllows(true)) {
-			Write(std::format("lift: {:.1f} seconds, {} passes, {} without her 3D | {} | changed: {} | local heights: {}, her position {:.2f} | her controller's center offset: {} | the flattened tree: {} | her feet, lowest above her position this second: {}",
-				seconds.count(), l.passes, l.noScene, lift, watch, heights, l.position, centerText, treeText, feetText));
+			Write(std::format("lift: {:.1f} seconds, {} passes, {} without her 3D | {} | changed: {} | local heights: {}, her position {:.2f} | her controller's center offset: {} | the flattened tree: {} | her feet, lowest above her position this second: {} | this second: {}",
+				seconds.count(), l.passes, l.noScene, lift, watch, heights, l.position, centerText, treeText, feetText, stanceText));
 		}
 
 		l.secondStarts = a_now;
@@ -2633,6 +2717,61 @@ namespace
 		return true;
 	}
 
+	// 0.3.8, each armed pass with her 3D found: her position's span, her movement bits and her
+	// camera's state, for the second's line. Reads only. The camera's class is checked once for
+	// each camera object; a fault, or another class, stops the camera's read and nothing else.
+	// False only if a read of her own state faulted and the test went off.
+	[[nodiscard]] bool NoteStance(std::uintptr_t a_player)
+	{
+		auto& l = g_lift;
+		if (std::isfinite(l.position)) {
+			l.positionLow = l.stanceHave ? std::min(l.positionLow, l.position) : l.position;
+			l.positionHigh = l.stanceHave ? std::max(l.positionHigh, l.position) : l.position;
+			l.stanceHave = true;
+		}
+		std::uint32_t moves = 0;
+		if (ReadMoves(a_player, moves) == ReadResult::kFault) {
+			LiftOff(std::format("a read of her movement bits faulted: {}", FaultText()));
+			return false;
+		}
+		l.movesHave = true;
+		l.movesNow = moves;
+		l.movesSeen |= moves;
+
+		l.cameraHave = false;
+		if (g_cameraSlot == 0 || l.cameraOff) {
+			return true;
+		}
+		std::uintptr_t camera = 0;
+		if (ReadWord(g_cameraSlot, camera) == ReadResult::kFault) {
+			l.cameraOff = true;
+			Write(std::format("camera: not read again this session: its slot's read faulted: {}", FaultText()));
+			return true;
+		}
+		if (camera == 0) {
+			return true;
+		}
+		if (camera != l.camera) {
+			char cameraClass[kClassNameLength]{};
+			l.camera = camera;
+			l.cameraGood = ReadTypeName(g_image, camera, cameraClass, sizeof(cameraClass)) == TypeRead::kRead && std::string_view{ cameraClass } == kCameraClass;
+			Write(l.cameraGood ? std::format("camera: checked, class {}", cameraClass) : std::format("camera: not read: its class reads \"{}\", not {}", cameraClass, kCameraClass));
+		}
+		if (!l.cameraGood) {
+			return true;
+		}
+		std::uint32_t state = 0;
+		const auto    read = ReadCameraState(camera, state);
+		if (read == ReadResult::kFault) {
+			l.cameraOff = true;
+			Write(std::format("camera: not read again this session: its state's read faulted: {}", FaultText()));
+			return true;
+		}
+		l.cameraHave = read == ReadResult::kRead;
+		l.cameraState = state;
+		return true;
+	}
+
 	// Each pass, after the ground's reading. The common path, armed, verifies three short paths,
 	// reads three nodes, and writes one height or shifts one subtree; it formats only on a change,
 	// a check, a fault, or the second's line.
@@ -2783,6 +2922,9 @@ namespace
 			l.mode = modeNow;
 		}
 		++l.passes;
+		if (haveRoot && !NoteStance(player)) {
+			return;
+		}
 		LogLiftSecond(a_now);
 		if (!haveRoot) {
 			++l.noScene;
@@ -2906,7 +3048,7 @@ namespace
 			// F-7, kept (the hub's 399): the library at 15f504e multiplies a matrix by a point
 			// row by row (src/RE/NetImmerse/NiMatrix3.cpp, lines 77 to 83), so a local
 			// translation's world height is the parent's third row dotted with it, and the world
-			// direction of local up, in mode 2 below, is the parent's third column.
+			// direction of local up, in the world shifts below, is the parent's third column.
 			if (l.applied && raw.hasParent) {
 				const auto expected = raw.parentScale * (raw.parentRow2[0] * raw.localX + raw.parentRow2[1] * raw.localY + raw.parentRow2[2] * l.written);
 				++l.checkedCarry;
@@ -2983,7 +3125,12 @@ namespace
 			return;
 		}
 
-		// Mode 2: the shift is the lift carried through the parent's world rotation and scale.
+		// 0.3.8: mode 4 leaves COM's branch out, so it waits until the walk has found COM.
+		if (l.mode == 4 && !l.paths[1].found) {
+			return;
+		}
+
+		// Modes 2 to 4: the shift is the lift carried through the parent's world rotation and scale.
 		std::array<float, 3> shift{};
 		for (std::size_t k = 0; k < 3; ++k) {
 			shift[k] = raw.hasParent ? raw.parentScale * l.height * raw.parentColumn2[k] : (k == 2 ? l.height : 0.0F);
@@ -3009,15 +3156,15 @@ namespace
 			return;
 		}
 		if (!l.applied) {
-			Write(std::format("lift: applied to {} by {}: the shift ({:.2f}, {:.2f}, {:.2f}){}", kLiftNames[chosen], ModeText(2), shift[0], shift[1], shift[2], l.shifted.empty() ? "" : std::format(", over {} records kept from before", l.shifted.size())));
+			Write(std::format("lift: applied to {} by {}: the shift ({:.2f}, {:.2f}, {:.2f}){}", kLiftNames[chosen], ModeText(l.mode), shift[0], shift[1], shift[2], l.shifted.empty() ? "" : std::format(", over {} records kept from before", l.shifted.size())));
 		}
 		std::uint64_t undone = 0;
-		if (!ShiftWorld(path.node, shift, false, undone)) {
+		if (!ShiftWorld(path.node, shift, false, undone, l.mode)) {
 			return;
 		}
 		l.applied = true;
 		l.appliedChoice = l.choice;
-		l.appliedMode = 2;
+		l.appliedMode = l.mode;
 		l.appliedNode = path.node;
 		l.appliedVtable = path.vtable;
 		l.appliedNameEntry = path.nameEntry;
@@ -3287,6 +3434,9 @@ namespace
 				return;
 			}
 			g_handlerSlot = *handlerSlot;
+			// 0.3.8: for the lift test's log alone; ResolveSlot has logged a problem, if any.
+			std::string cameraProblem;
+			g_cameraSlot = ResolveSlot(database, kCameraSlot, cameraProblem).value_or(0);
 			FindLiftGlobals(handler);
 
 			g_playerSlot = *playerSlot;
