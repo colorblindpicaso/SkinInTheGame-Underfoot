@@ -1,5 +1,5 @@
 // Skin in the Game: Underfoot, stage A: the log only, with the lift test (0.3.3, folded in 0.3.4
-// and 0.3.5).
+// and 0.3.5), and lift test 2a's reads (0.3.6).
 //
 // What this build does (the hub's spec, revised by its entry 136, fixed by its 177 and 184 after
 // Proctor's two reviews, 28 and 29 November 2026): it declares itself to the Script Extender and
@@ -21,6 +21,17 @@
 // items of 397, each marked in the lift's section by the Proctor's number (F-1 to F-8, F-10, S-1).
 // 0.3.5 folds six items of its second review by the hub's 406 and 409: F-12, F-13, F-14, F-16(d),
 // F-17 and F-20, each marked the same way.
+//
+// 0.3.6 is lift test 2a's read-only build (the hub's 424, 425 and 427, 21 December 2026), after
+// lift test 1's answer: no hook-free lift held through her nodes. It adds three reads and no
+// write. One is her controller's center offset, the member the library names "center", with
+// her scale, her actor height and the capsule's radius and height beside it: read on every pass,
+// and logged after each controller check, in the minute's line, and in the lift test's second's
+// line while it's armed. Another is the flattened bone tree's own entries for Root and COM, read
+// on each pass of the lift test's watch once the tree's layout has been checked against the
+// nodes the walk found. The third, by the hub's 427, is her foot and toe bones' lowest heights
+// above her position, each second of the watch. It still hooks nothing and calls nothing in the
+// game; its only writes are 0.3.5's two, unchanged.
 //
 // The three conditions it answers (adopted 26 November 2026): fail safe; the IDs checked against
 // 1.10.984 first; read-only and minimal. The lift test departs from the third only while it's
@@ -109,6 +120,35 @@ namespace
 	constexpr float            kBaseWander = 100.0F;
 	constexpr float            kClimbShare = 0.25F;
 	constexpr std::uint32_t    kClimbPasses = 3;
+
+	// 0.3.6: the flattened bone tree's own layout, read by hand. The library at 15f504e doesn't
+	// describe the class, and a GPL-3.0 fork of it does, so these offsets are facts to be checked
+	// against the game, and no code is taken from that fork. The tree's members follow an NiNode's
+	// 0x140 bytes (the library's NiNode.h, its size without the virtual-reality runtime). Each
+	// entry is 0xA0 bytes: two NiTransforms, the local and the world, then its parent's index,
+	// the bone's node and its name. TreeCheck trusts none of it until the entries' nodes and names
+	// match the nodes the walk found.
+	constexpr char          kTreeClass[] = ".?AVBSFlattenedBoneTree@@";
+	constexpr std::size_t   kTreeCountOffset = 0x140;     // std::int32_t: the bones
+	constexpr std::size_t   kTreeExpandedOffset = 0x144;  // std::int32_t: logged, not used
+	constexpr std::size_t   kTreeBonesOffset = 0x148;     // the entries' array
+	constexpr std::size_t   kBoneSize = 0xA0;
+	constexpr std::size_t   kBoneLocalOffset = 0x00;   // an NiTransform
+	constexpr std::size_t   kBoneWorldOffset = 0x40;   // an NiTransform
+	constexpr std::size_t   kBoneParentOffset = 0x80;  // std::int16_t
+	constexpr std::size_t   kBoneNodeOffset = 0x88;    // an NiPointer to the bone's node
+	constexpr std::size_t   kBoneNameOffset = 0x90;    // a BSFixedString
+	constexpr std::int32_t  kTreeBoneLimit = 1024;     // more bones than this: a misread
+	constexpr std::int32_t  kTreeListed = 8;           // entries listed in the check's line
+	constexpr std::uint32_t kTreeLineLimit = 16;       // the check's lines a session
+
+	// 0.3.6, by the hub's 427 (Michelangelo's 716, part b): her foot and toe bones, by the
+	// skeleton's names, found by the same walk as the candidates. While the lift test is armed,
+	// the second's line gives each one's lowest height above her position. If a name isn't found,
+	// the find's line lists the walk's names with "foot" or "toe" in them, so the next build can
+	// use the right ones.
+	constexpr std::array<std::string_view, 4> kFootNames{ "LLeg_Foot"sv, "RLeg_Foot"sv, "LLeg_Toe1"sv, "RLeg_Toe1"sv };
+	constexpr std::size_t                     kFootHintLimit = 12;
 
 	// The two structured exceptions a read here may catch (FaultFilter): an access violation
 	// (STATUS_ACCESS_VIOLATION) and an in-page error (STATUS_IN_PAGE_ERROR).
@@ -249,6 +289,51 @@ namespace
 	};
 	Reading g_reading;
 
+	// 0.3.6: her controller's center offset and four of its neighbours, read through the library's
+	// members (RE/Bethesda/bhkCharacterController.h at 15f504e: center at 0x31C, beside
+	// waterHeight at 0x320, which ReadSupport reads; scale at 0x340, actorHeight at 0x348, radius
+	// at 0x370, height at 0x374). Plain values only.
+	struct CenterRaw
+	{
+		float center{ 0.0F };
+		float scale{ 0.0F };
+		float actorHeight{ 0.0F };
+		float radius{ 0.0F };
+		float height{ 0.0F };
+	};
+
+	// What a stretch of passes saw of the center offset: its lowest and highest finite values,
+	// the passes that found it changed from the pass before, and any that read it not finite.
+	struct CenterSpan
+	{
+		bool          have{ false };
+		float         low{ 0.0F };
+		float         high{ 0.0F };
+		std::uint64_t changes{ 0 };
+		std::uint64_t notFinite{ 0 };
+	};
+
+	// The frame task's own: touched by the task alone.
+	struct CenterWatch
+	{
+		bool          have{ false };    // a value read since the controller was last checked
+		bool          logDue{ false };  // a line with the first values after each check
+		std::uint32_t lastBits{ 0 };
+		CenterRaw     last;
+		CenterSpan    second;  // the lift test's second, while it's armed
+		CenterSpan    minute;
+	};
+	CenterWatch g_center;
+
+	[[nodiscard]] std::string SpanText(const CenterSpan& a_span)
+	{
+		const auto notFinite = a_span.notFinite != 0 ? std::format(", {} passes not finite", a_span.notFinite) : std::string{};
+		if (!a_span.have) {
+			return a_span.notFinite != 0 ? std::format("no finite value{}", notFinite) : std::string{ "not read" };
+		}
+		return std::format("{:.4f} to {:.4f}, {} changes{}", a_span.low, a_span.high, a_span.changes, notFinite);
+	}
+
 	// Every line the plugin writes goes through here, so the session's ceiling holds for all of
 	// them. The line that reaches the ceiling is written, then one more says so, and the plugin
 	// goes idle (Proctor's 4.18). The idle line, which comes once a session, is written whatever
@@ -370,6 +455,11 @@ namespace
 	// and nothing else (the library at 15f504e, RE/NetImmerse/NiSmartPointer.h). It reads a
 	// global's value and an object's transforms through the library's members.
 	static_assert(sizeof(RE::NiPointer<RE::NiAVObject>) == sizeof(std::uintptr_t));
+	// 0.3.6: a tree's entry holds two of the library's NiTransforms, and its members follow an
+	// NiNode's; if the library's layout ever changes, these stop the build.
+	static_assert(sizeof(RE::NiTransform) == kBoneWorldOffset - kBoneLocalOffset);
+	static_assert(kBoneParentOffset == kBoneWorldOffset + sizeof(RE::NiTransform));
+	static_assert(sizeof(RE::NiNode) == kTreeCountOffset);
 
 	// The code of the last exception a reader caught, for the idle line that follows it.
 	std::atomic<unsigned long> g_faultCode{ 0 };
@@ -591,6 +681,23 @@ namespace
 			a_sample.state = controller->surfaceInfo.supportedState.underlying();
 			a_sample.waterHeight = controller->waterHeight;
 			a_sample.height = reinterpret_cast<const RE::PlayerCharacter*>(a_player)->data.location.z;
+			return ReadResult::kRead;
+		} __except (FaultFilter(GetExceptionCode())) {
+			return ReadResult::kFault;
+		}
+	}
+
+	// 0.3.6: her controller's center offset and its four neighbours. Read only after the
+	// controller's class has passed its check, as the support fields are.
+	[[nodiscard]] ReadResult ReadCenter(std::uintptr_t a_controller, CenterRaw& a_raw) noexcept
+	{
+		__try {
+			const auto controller = reinterpret_cast<const RE::bhkCharacterController*>(a_controller);
+			a_raw.center = controller->center;
+			a_raw.scale = controller->scale;
+			a_raw.actorHeight = controller->actorHeight;
+			a_raw.radius = controller->radius;
+			a_raw.height = controller->height;
 			return ReadResult::kRead;
 		} __except (FaultFilter(GetExceptionCode())) {
 			return ReadResult::kFault;
@@ -895,8 +1002,9 @@ namespace
 			return;
 		}
 		const std::chrono::duration<double> seconds = a_now - r.minuteStarts;
-		Write(std::format("minute: {:.1f} seconds, {} passes: {} paused for a load or for game data, {} without the chain to her controller, {} off the ground, {} changes, {} lines not written",
-			seconds.count(), r.passes, r.paused, r.noChain, r.offGround, r.changes, r.unwritten));
+		Write(std::format("minute: {:.1f} seconds, {} passes: {} paused for a load or for game data, {} without the chain to her controller, {} off the ground, {} changes, {} lines not written | her controller's center offset: {}",
+			seconds.count(), r.passes, r.paused, r.noChain, r.offGround, r.changes, r.unwritten, SpanText(g_center.minute)));
+		g_center.minute = CenterSpan{};  // 0.3.6
 		r.minuteStarts = a_now;
 		r.passes = 0;
 		r.paused = 0;
@@ -957,6 +1065,12 @@ namespace
 	// and the player's class checked first on the idle path; F-14, a fault told from a count
 	// mismatch by what ReadFilled returns; F-16(d), the lift marked off only once its undo has
 	// worked; F-17, a refused mode takes the lift off; F-20, the second's line keeps a reserve.
+	//
+	// 0.3.6, lift test 2a's read-only part (the hub's 424, 425 and 427): while the test is armed,
+	// the watch also reads the flattened tree's own entries for Root and COM (TreeCheck and
+	// TreeWatch) and her foot and toe bones' heights, and the second's line carries her
+	// controller's center offset, which the ground's pass reads (WatchCenter). None of it writes
+	// anything.
 
 	enum class LiftChoice : std::uint32_t
 	{
@@ -1004,6 +1118,17 @@ namespace
 		float parentColumn2[3]{}; // its third column
 		float parentWorldZ{ 0.0F };
 		float parentScale{ 1.0F };
+	};
+
+	// 0.3.6: one entry of the flattened tree, read into plain values: its node, its parent's
+	// index, its name, and its local and world translations.
+	struct BoneRaw
+	{
+		std::uintptr_t node{ 0 };
+		std::int16_t   parent{ 0 };
+		char           name[kNameLength]{};
+		float          local[3]{};
+		float          world[3]{};
 	};
 
 	// One candidate node, found by name in her 3D: the slots that lead to it from the 3D's root,
@@ -1116,6 +1241,13 @@ namespace
 		                           // candidate is missing logs only a change
 		std::chrono::steady_clock::time_point lastFind{};
 		std::array<LiftPath, 3> paths{};  // Root, COM, the 3D's root
+		// 0.3.6, by the hub's 427: her foot and toe bones (kFootNames), found by the walk
+		std::array<LiftPath, 4> feet{};
+		std::string             lastFeet;  // the last find's line for them, written on a change
+		std::array<float, 4>    footNow{};
+		std::array<float, 4>    footLow{};      // this second's lowest, above her position
+		std::array<bool, 4>     footHave{};     // this second's
+		std::uint64_t           footLost{ 0 };  // this second's passes that lost a foot's path
 
 		// the lift as applied: by the local write (mode 1) or the world shift (mode 2)
 		bool          applied{ false };
@@ -1167,6 +1299,24 @@ namespace
 		std::uint64_t notFinite{ 0 };      // F-12: objects whose world wouldn't be finite, left alone
 		std::uint64_t subtree{ 0 };
 		float         position{ 0.0F };
+
+		// 0.3.6: the flattened tree, checked once a walk (TreeCheck) and read on each pass of the
+		// watch while its layout is trusted (TreeWatch)
+		bool                 treeChecked{ false };
+		bool                 treeTrusted{ false };
+		std::int32_t         treeCount{ 0 };
+		std::uintptr_t       treeBones{ 0 };
+		std::int32_t         treeRootEntry{ -1 };
+		std::int32_t         treeComEntry{ -1 };
+		std::string          treeKey;          // what the last check's line found
+		std::uint32_t        treeLines{ 0 };   // the check's lines this session
+		bool                 treeHaveLast{ false };
+		std::uint32_t        treeRootBits{ 0 };
+		std::uint32_t        treeComBits{ 0 };
+		std::array<float, 5> treeLast{};  // Root's entry's local and world heights, COM's, COM's node's world
+		std::uint64_t        treeRootChanges{ 0 };  // this second's
+		std::uint64_t        treeComChanges{ 0 };
+		std::uint64_t        treeMismatches{ 0 };
 	};
 	Lift g_lift;
 
@@ -1454,6 +1604,54 @@ namespace
 		}
 	}
 
+	// 0.3.6: the flattened tree's header, at the offsets above: its bone count, its expanded
+	// count and its entries' array. Read only for a node whose class is BSFlattenedBoneTree.
+	[[nodiscard]] ReadResult ReadTreeHeader(std::uintptr_t a_tree, std::int32_t& a_count, std::int32_t& a_expanded, std::uintptr_t& a_bones) noexcept
+	{
+		__try {
+			a_count = *reinterpret_cast<const volatile std::int32_t*>(a_tree + kTreeCountOffset);
+			a_expanded = *reinterpret_cast<const volatile std::int32_t*>(a_tree + kTreeExpandedOffset);
+			a_bones = *reinterpret_cast<const volatile std::uintptr_t*>(a_tree + kTreeBonesOffset);
+			return ReadResult::kRead;
+		} __except (FaultFilter(GetExceptionCode())) {
+			return ReadResult::kFault;
+		}
+	}
+
+	// 0.3.6: one of the tree's entries, a_index below the count its header gave. Its name is read
+	// as ReadObject reads a node's.
+	[[nodiscard]] ReadResult ReadBone(std::uintptr_t a_bones, std::uint32_t a_index, BoneRaw& a_raw) noexcept
+	{
+		__try {
+			const auto entry = a_bones + static_cast<std::uintptr_t>(a_index) * kBoneSize;
+			a_raw.node = *reinterpret_cast<const volatile std::uintptr_t*>(entry + kBoneNodeOffset);
+			a_raw.parent = *reinterpret_cast<const volatile std::int16_t*>(entry + kBoneParentOffset);
+			const auto local = reinterpret_cast<const RE::NiTransform*>(entry + kBoneLocalOffset);
+			const auto world = reinterpret_cast<const RE::NiTransform*>(entry + kBoneWorldOffset);
+			a_raw.local[0] = local->translate.x;
+			a_raw.local[1] = local->translate.y;
+			a_raw.local[2] = local->translate.z;
+			a_raw.world[0] = world->translate.x;
+			a_raw.world[1] = world->translate.y;
+			a_raw.world[2] = world->translate.z;
+			const RE::BSStringPool::Entry* name = *reinterpret_cast<RE::BSStringPool::Entry* const*>(entry + kBoneNameOffset);
+			for (int hop = 0; name && name->shallow() && hop < kShallowLimit; ++hop) {
+				name = name->_right;
+			}
+			std::size_t length = 0;
+			if (name && !name->shallow() && !name->wide()) {
+				const auto text = reinterpret_cast<const char*>(name + 1);
+				for (; length + 1 < kNameLength && text[length] != '\0'; ++length) {
+					a_raw.name[length] = text[length];
+				}
+			}
+			a_raw.name[length] = '\0';
+			return ReadResult::kRead;
+		} __except (FaultFilter(GetExceptionCode())) {
+			return ReadResult::kFault;
+		}
+	}
+
 	// Mode 1's write: a node's local height.
 	[[nodiscard]] ReadResult WriteLocalZ(std::uintptr_t a_node, float a_z) noexcept
 	{
@@ -1719,6 +1917,69 @@ namespace
 			path.number = *picks[n] + 1;
 		}
 
+		// 0.3.6, by the hub's 427: her foot and toe bones, the shallowest node of each name, with
+		// their paths built as the candidates' are.
+		for (std::size_t f = 0; f < kFootNames.size(); ++f) {
+			auto& foot = l.feet[f];
+			foot = LiftPath{};
+			std::optional<std::uint32_t> pick;
+			for (std::uint32_t i = 1; i < walk.size() && !pick; ++i) {
+				if (walk[i].isNode && ::_stricmp(walk[i].raw.name, kFootNames[f].data()) == 0) {
+					pick = i;
+				}
+			}
+			if (!pick) {
+				continue;
+			}
+			std::array<std::uint32_t, kTreeDepthLimit> chain{};
+			std::uint32_t                              depth = 0;
+			for (std::uint32_t at = *pick; at != 0; at = walk[at].parent) {
+				chain[depth++] = at;
+			}
+			foot.found = true;
+			foot.depth = depth;
+			for (std::uint32_t d = 0; d < depth; ++d) {
+				const auto& hop = walk[chain[depth - 1 - d]];
+				foot.slots[d] = hop.slot;
+				foot.hops[d] = hop.object;
+			}
+			const auto& end = walk[*pick];
+			foot.node = end.object;
+			foot.vtable = end.raw.vtable;
+			foot.nameEntry = end.raw.nameEntry;
+			foot.number = *pick + 1;
+		}
+		if (!a_quiet) {
+			std::string feet;
+			bool        anyMissing = false;
+			for (std::size_t f = 0; f < kFootNames.size(); ++f) {
+				const auto& foot = l.feet[f];
+				anyMissing = anyMissing || !foot.found;
+				feet += std::format("{}{}: {}", f == 0 ? "" : "; ", kFootNames[f], foot.found ? std::format("#{} at depth {}", foot.number, foot.depth) : std::string{ "not found" });
+			}
+			if (anyMissing) {
+				std::string hints;
+				std::size_t listed = 0;
+				for (std::uint32_t i = 1; i < walk.size() && listed < kFootHintLimit; ++i) {
+					std::string lower{ walk[i].raw.name };
+					for (auto& ch : lower) {
+						if (ch >= 'A' && ch <= 'Z') {
+							ch = static_cast<char>(ch - 'A' + 'a');
+						}
+					}
+					if (lower.find("foot") != std::string::npos || lower.find("toe") != std::string::npos) {
+						hints += std::format("{}\"{}\" (#{}, depth {})", listed == 0 ? "" : ", ", walk[i].raw.name, i + 1, walk[i].depth);
+						++listed;
+					}
+				}
+				feet += std::format("; the walk's names with \"foot\" or \"toe\" in them: {}", listed == 0 ? std::string{ "none" } : hints);
+			}
+			if (feet != l.lastFeet) {
+				l.lastFeet = feet;
+				Write(std::format("lift find: her feet: {}", feet));
+			}
+		}
+
 		// The tree's lines: once a 3D, up to kMaxDumps a session; never on a quiet walk.
 		if (!a_quiet && l.dumpDue && l.dumps < kMaxDumps) {
 			l.dumpDue = false;
@@ -1752,6 +2013,8 @@ namespace
 			l.lastFound = found;
 			Write(std::format("lift find: {}", found));
 		}
+		l.treeChecked = false;  // 0.3.6: the tree is checked again after every walk
+		l.treeTrusted = false;
 		return true;
 	}
 
@@ -2136,6 +2399,11 @@ namespace
 		l.moved = 0;
 		l.arraysSkipped = 0;
 		l.notFinite = 0;
+		l.treeRootChanges = 0;  // 0.3.6
+		l.treeComChanges = 0;
+		l.treeMismatches = 0;
+		l.footHave = {};  // 0.3.6, by the hub's 427
+		l.footLost = 0;
 		for (auto& path : l.paths) {
 			path.changes = 0;
 		}
@@ -2148,6 +2416,7 @@ namespace
 		if (!l.secondStarted) {
 			l.secondStarted = true;
 			l.secondStarts = a_now;
+			g_center.second = CenterSpan{};  // 0.3.6
 			return;
 		}
 		if (a_now - l.secondStarts < std::chrono::seconds(1)) {
@@ -2176,14 +2445,192 @@ namespace
 			heights += std::format("{}{} {}", n == 0 ? "" : ", ", kLiftNames[n], path.found ? std::format("{:.2f}", path.lastZ) : std::string{ "-" });
 		}
 
+		// 0.3.6: her controller's center offset this second, and the flattened tree's entries.
+		const auto& c = g_center;
+		const auto  centerText = c.have ? std::format("{:.4f} now, {} this second", c.last.center, SpanText(c.second)) : std::string{ "not read" };
+		std::string treeText;
+		if (!l.treeChecked) {
+			treeText = "not checked yet";
+		} else if (!l.treeTrusted) {
+			treeText = "not read: its layout isn't trusted";
+		} else if (!l.treeHaveLast) {
+			treeText = "not read yet";
+		} else {
+			const auto rootText = l.treeRootEntry >= 0 ? std::format("Root's entry #{}: local height {:.2f}, world {:.2f}, {} changes", l.treeRootEntry, l.treeLast[0], l.treeLast[1], l.treeRootChanges) : std::string{ "Root has no entry of its own" };
+			treeText = std::format("{}; COM's entry #{}: local height {:.2f}, world {:.2f}, {} changes, against its node's world {:.2f}; {} passes found an entry not naming its node", rootText, l.treeComEntry, l.treeLast[2], l.treeLast[3], l.treeComChanges, l.treeLast[4], l.treeMismatches);
+		}
+
+		// 0.3.6, by the hub's 427: her feet this second, each one's lowest height above her
+		// position and its height on the pass before the line.
+		std::string feetText;
+		for (std::size_t f = 0; f < l.feet.size(); ++f) {
+			feetText += std::format("{}{} {}", f == 0 ? "" : ", ", kFootNames[f], !l.feet[f].found ? std::string{ "not found" } : l.footHave[f] ? std::format("{:.2f} (now {:.2f})", l.footLow[f], l.footNow[f]) : std::string{ "not read" });
+		}
+		if (l.footLost != 0) {
+			feetText += std::format("; {} passes lost a foot's path", l.footLost);
+		}
+
 		// F-3: under the minute's ceiling, like the ground's lines, with its own reserve (F-20).
 		if (MinuteAllows(true)) {
-			Write(std::format("lift: {:.1f} seconds, {} passes, {} without her 3D | {} | changed: {} | local heights: {}, her position {:.2f}",
-				seconds.count(), l.passes, l.noScene, lift, watch, heights, l.position));
+			Write(std::format("lift: {:.1f} seconds, {} passes, {} without her 3D | {} | changed: {} | local heights: {}, her position {:.2f} | her controller's center offset: {} | the flattened tree: {} | her feet, lowest above her position this second: {}",
+				seconds.count(), l.passes, l.noScene, lift, watch, heights, l.position, centerText, treeText, feetText));
 		}
 
 		l.secondStarts = a_now;
 		ResetSecond();
+		g_center.second = CenterSpan{};  // 0.3.6
+	}
+
+	// 0.3.6: the tree's check, once a walk, on the watch's first pass after it. Root's class must
+	// be BSFlattenedBoneTree, and its bone count sane. Among its entries, the one whose node is
+	// COM's must be named "COM", and the one whose node is Root's, if there is one, "Root". One
+	// line says what was found, when that differs from the last check's, up to kTreeLineLimit a
+	// session. False only if a read faulted and the test went off.
+	[[nodiscard]] bool TreeCheck(const std::array<NodeRaw, 3>& a_raws)
+	{
+		auto& l = g_lift;
+		l.treeChecked = true;
+		l.treeTrusted = false;
+		l.treeHaveLast = false;
+		l.treeRootEntry = -1;
+		l.treeComEntry = -1;
+
+		const auto say = [&](const std::string& a_key, const std::string& a_line) {
+			if (a_key == l.treeKey || l.treeLines >= kTreeLineLimit) {
+				return;
+			}
+			l.treeKey = a_key;
+			++l.treeLines;
+			Write(a_line);
+		};
+
+		const auto& rootPath = l.paths[0];
+		const auto& comPath = l.paths[1];
+		if (!rootPath.found || !comPath.found) {
+			say("missing", "lift tree: the flattened tree isn't read: Root or COM wasn't found");
+			return true;
+		}
+		const auto known = l.classes.find(rootPath.vtable);
+		const auto rootClass = known != l.classes.end() ? known->second.name : std::string{ "(a class not read)" };
+		if (rootClass != kTreeClass) {
+			say("class " + rootClass, std::format("lift tree: the flattened tree isn't read: Root is a {}, not a BSFlattenedBoneTree", rootClass));
+			return true;
+		}
+
+		std::int32_t   count = 0;
+		std::int32_t   expanded = 0;
+		std::uintptr_t bones = 0;
+		if (ReadTreeHeader(rootPath.node, count, expanded, bones) == ReadResult::kFault) {
+			LiftOff(std::format("a read of the flattened tree's header faulted: {}", FaultText()));
+			return false;
+		}
+		if (count < 1 || count > kTreeBoneLimit || bones == 0) {
+			say(std::format("misread {} {}", count, expanded), std::format("lift tree: the flattened tree isn't read: its header reads {} bones ({} expanded), their entries at 0x{:X}, so it was misread", count, expanded, bones));
+			return true;
+		}
+
+		std::string  listed;
+		std::int32_t rootEntry = -1;
+		std::int32_t comEntry = -1;
+		BoneRaw      rootBone;
+		BoneRaw      comBone;
+		for (std::int32_t i = 0; i < count; ++i) {
+			BoneRaw bone;
+			if (ReadBone(bones, static_cast<std::uint32_t>(i), bone) == ReadResult::kFault) {
+				LiftOff(std::format("a read of the flattened tree's entry #{} faulted: {}", i, FaultText()));
+				return false;
+			}
+			const bool isRoot = bone.node == rootPath.node;
+			const bool isCom = bone.node == comPath.node;
+			if (isRoot && rootEntry < 0) {
+				rootEntry = i;
+				rootBone = bone;
+			}
+			if (isCom && comEntry < 0) {
+				comEntry = i;
+				comBone = bone;
+			}
+			if (i < kTreeListed) {
+				listed += std::format("{}#{} \"{}\", parent {}{}", i == 0 ? "" : ", ", i, bone.name, bone.parent, isRoot ? " (Root's node)" : isCom ? " (COM's node)" : "");
+			}
+		}
+
+		const bool rootNamed = rootEntry < 0 || ::_stricmp(rootBone.name, "Root") == 0;
+		const bool comNamed = comEntry >= 0 && ::_stricmp(comBone.name, "COM") == 0;
+		const bool trusted = rootNamed && comNamed;
+		const auto& com = a_raws[1];
+		const auto  comText = comEntry >= 0 ? std::format("COM's entry: local ({:.2f}, {:.2f}, {:.2f}) against its node's ({:.2f}, {:.2f}, {:.2f}), world ({:.2f}, {:.2f}, {:.2f}) against its node's ({:.2f}, {:.2f}, {:.2f})",
+			comBone.local[0], comBone.local[1], comBone.local[2], com.localX, com.localY, com.localZ, comBone.world[0], comBone.world[1], comBone.world[2], com.worldX, com.worldY, com.worldZ) : std::string{ "no entry's node is COM's" };
+		const auto entryText = [](std::int32_t a_entry) { return a_entry >= 0 ? std::format("#{}", a_entry) : std::string{ "none" }; };
+		say(std::format("{} {} {} {} {}", count, expanded, rootEntry, comEntry, trusted),
+			std::format("lift tree: the flattened tree at Root: {} bones ({} expanded); {}{}; the entry whose node is Root's: {}; COM's: {}; {}; {}",
+				count, expanded, listed, count > kTreeListed ? std::format(", and {} more", count - kTreeListed) : std::string{}, entryText(rootEntry), entryText(comEntry), comText,
+				trusted ? "its layout is trusted, and its entries for Root and COM are read on each pass of the watch" : "its layout isn't trusted (an entry's name doesn't match its node), so its entries aren't read"));
+
+		l.treeTrusted = trusted;
+		l.treeCount = count;
+		l.treeBones = bones;
+		l.treeRootEntry = rootEntry;
+		l.treeComEntry = comEntry;
+		return true;
+	}
+
+	// 0.3.6, each pass of the watch: with the tree's layout trusted, its header read again, and
+	// its entries for Root and COM, each checked to still name its node. A header that changed, or
+	// an entry that no longer names its node, puts the check due again on the next pass. Reads
+	// only. False only if a read faulted and the test went off.
+	[[nodiscard]] bool TreeWatch(const std::array<NodeRaw, 3>& a_raws)
+	{
+		auto& l = g_lift;
+		if (!l.treeChecked) {
+			return TreeCheck(a_raws);
+		}
+		if (!l.treeTrusted) {
+			return true;
+		}
+		std::int32_t   count = 0;
+		std::int32_t   expanded = 0;
+		std::uintptr_t bones = 0;
+		if (ReadTreeHeader(l.paths[0].node, count, expanded, bones) == ReadResult::kFault) {
+			LiftOff(std::format("a read of the flattened tree's header faulted: {}", FaultText()));
+			return false;
+		}
+		if (count != l.treeCount || bones != l.treeBones || l.treeComEntry < 0 || l.treeComEntry >= count) {
+			++l.treeMismatches;
+			l.treeChecked = false;
+			return true;
+		}
+		BoneRaw com;
+		if (ReadBone(bones, static_cast<std::uint32_t>(l.treeComEntry), com) == ReadResult::kFault) {
+			LiftOff(std::format("a read of the flattened tree's entry for COM faulted: {}", FaultText()));
+			return false;
+		}
+		BoneRaw    root;
+		const bool haveRoot = l.treeRootEntry >= 0 && l.treeRootEntry < count;
+		if (haveRoot && ReadBone(bones, static_cast<std::uint32_t>(l.treeRootEntry), root) == ReadResult::kFault) {
+			LiftOff(std::format("a read of the flattened tree's entry for Root faulted: {}", FaultText()));
+			return false;
+		}
+		if (com.node != l.paths[1].node || (haveRoot && root.node != l.paths[0].node)) {
+			++l.treeMismatches;
+			l.treeChecked = false;
+			return true;
+		}
+		const auto comBits = Bits(com.local[2]);
+		const auto rootBits = haveRoot ? Bits(root.local[2]) : 0U;
+		if (l.treeHaveLast) {
+			if (comBits != l.treeComBits) {
+				++l.treeComChanges;
+			}
+			if (haveRoot && rootBits != l.treeRootBits) {
+				++l.treeRootChanges;
+			}
+		}
+		l.treeHaveLast = true;
+		l.treeComBits = comBits;
+		l.treeRootBits = rootBits;
+		l.treeLast = { haveRoot ? root.local[2] : 0.0F, haveRoot ? root.world[2] : 0.0F, com.local[2], com.world[2], a_raws[1].worldZ };
+		return true;
 	}
 
 	// Each pass, after the ground's reading. The common path, armed, verifies three short paths,
@@ -2401,6 +2848,46 @@ namespace
 			path.lastZ = raws[n].localZ;
 		}
 
+		// 0.3.6: the flattened tree's own entries for Root and COM, beside their nodes. Reads only.
+		if (!TreeWatch(raws)) {
+			return;
+		}
+
+		// 0.3.6, by the hub's 427: her feet's heights above her position. Each found foot's path
+		// is checked first, as the candidates' are; a path that fails leaves that foot unread
+		// until the next walk. Reads only.
+		for (std::size_t f = 0; f < l.feet.size(); ++f) {
+			auto& foot = l.feet[f];
+			if (!foot.found) {
+				continue;
+			}
+			const auto verified = VerifyPath(root, foot);
+			if (verified == ReadResult::kFault) {
+				LiftOff(std::format("a read along {}'s path faulted: {}", kFootNames[f], FaultText()));
+				return;
+			}
+			if (verified != ReadResult::kRead) {
+				foot.found = false;
+				++l.footLost;
+				continue;
+			}
+			std::uintptr_t       vtable = 0;
+			std::array<float, 3> world{};
+			if (ReadWorld(foot.node, vtable, world) == ReadResult::kFault) {
+				LiftOff(std::format("a read of {} faulted: {}", kFootNames[f], FaultText()));
+				return;
+			}
+			const float above = world[2] - l.position;
+			if (!std::isfinite(above)) {
+				continue;
+			}
+			l.footNow[f] = above;
+			if (!l.footHave[f] || above < l.footLow[f]) {
+				l.footLow[f] = above;
+			}
+			l.footHave[f] = true;
+		}
+
 		// A new node, a new means or a height of 0 takes the lift off; a new lift waits for the
 		// next pass.
 		if (l.applied && (l.appliedChoice != l.choice || l.appliedMode != l.mode || l.height == 0.0F)) {
@@ -2540,6 +3027,43 @@ namespace
 	// The ground's reading, each pass. The common path reads, compares and counts: it doesn't
 	// allocate, lock or format. Formatting happens only on a change, a check, a fault or the
 	// minute's line.
+	// 0.3.6, each pass after the support fields: what this pass saw of her controller's center
+	// offset, for the second's and the minute's lines; and, after each controller check, one line
+	// with the first values read. Nothing is written to the game.
+	void WatchCenter(const CenterRaw& a_raw)
+	{
+		auto&      c = g_center;
+		const auto bits = Bits(a_raw.center);
+		const bool changed = c.have && bits != c.lastBits;
+		for (auto* span : { std::addressof(c.second), std::addressof(c.minute) }) {
+			if (changed) {
+				++span->changes;
+			}
+			if (!std::isfinite(a_raw.center)) {
+				++span->notFinite;
+				continue;
+			}
+			if (!span->have) {
+				span->have = true;
+				span->low = a_raw.center;
+				span->high = a_raw.center;
+			} else {
+				span->low = std::min(span->low, a_raw.center);
+				span->high = std::max(span->high, a_raw.center);
+			}
+		}
+		c.have = true;
+		c.lastBits = bits;
+		c.last = a_raw;
+		if (c.logDue) {
+			c.logDue = false;
+			if (MinuteAllows()) {
+				Write(std::format("controller: its center offset reads {:.4f} (bits 0x{:08X}); her scale {:.4f}, actor height {:.4f}, the capsule's radius {:.4f} and height {:.4f}; read only, nothing written",
+					a_raw.center, bits, a_raw.scale, a_raw.actorHeight, a_raw.radius, a_raw.height));
+			}
+		}
+	}
+
 	void PollGround(std::chrono::steady_clock::time_point a_now)
 	{
 		auto& r = g_reading;
@@ -2622,6 +3146,8 @@ namespace
 			}
 			r.checkedController = controller;
 			r.checkedControllerVtable = controllerVtable;
+			g_center.have = false;  // 0.3.6: a new controller's first read counts no change
+			g_center.logDue = true;
 			if (MinuteAllows()) {
 				Write(std::format("controller: checked, class {}, at 0x{:X}", name, controller));
 			}
@@ -2632,6 +3158,14 @@ namespace
 			GoIdle(std::format("a read of her controller's support fields faulted: {}", FaultText()));
 			return;
 		}
+
+		// 0.3.6: her controller's center offset, on every pass, on the ground or off it.
+		CenterRaw center;
+		if (ReadCenter(controller, center) == ReadResult::kFault) {
+			GoIdle(std::format("a read of her controller's center offset faulted: {}", FaultText()));
+			return;
+		}
+		WatchCenter(center);
 
 		if (sample.state != static_cast<std::uint8_t>(RE::hknpCharacterSurfaceInfo::SupportedState::kSupported)) {
 			++r.offGround;
