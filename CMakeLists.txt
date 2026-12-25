@@ -13,7 +13,7 @@ set(PLUGIN_AUTHOR "")
 set(PLUGIN_PRODUCT "Skin in the Game")
 set(PLUGIN_DESCRIPTION "Underfoot: the ground plugin for Skin in the Game, a Fallout 4 mod")
 set(PLUGIN_COMMENTS "An F4SE plugin for Fallout 4. It runs only inside the game. Private test build.")
-set(PLUGIN_LICENSE_LINE "Released under the MIT License.")
+set(PLUGIN_LICENSE_LINE "Released under the GNU General Public License, version 3 or later.")
 set(PLUGIN_FILE_FLAGS "0x2L")
 
 # The commit it's built from, for the log's first line: a symbol file fits only the build it came
