@@ -1,5 +1,7 @@
 # Builds the plugin on GitHub's Windows runner, at every push and by hand, and keeps the DLL and
-# its symbol file as the run's artifact, laid out as a mod archive (F4SE/Plugins).
+# its symbol file as the run's artifact, laid out as a mod archive (F4SE/Plugins). Then it loads
+# that DLL on another runner, in a stand-in for the game, and runs it. If either job fails, the run
+# is marked failed, and its DLL isn't one to install.
 # Every action is pinned to a full commit hash; its tag is in the comment beside it.
 # No pull-request trigger: a pull request from someone else's fork would build their code under
 # this repository's runs (Proctor's 4.12d). A branch of this repository builds on its own push.
@@ -11,6 +13,9 @@ on:
 
 permissions:
   contents: read
+
+env:
+  PLUGIN_FILE_NAME: Underfoot  # PLUGIN_NAME in CMakeLists.txt. A build by another name stops where its files are taken
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -86,15 +91,29 @@ jobs:
         shell: pwsh
         run: cmake --build --preset release
 
-      # The plugin's two files, by name, and nothing else (Proctor's 4.12): the name is PLUGIN_NAME
-      # in CMakeLists.txt, and the copy fails if either file is missing. The step fails unless
+      # The linker's map, for the next step and for a later look. It isn't part of the mod archive, and it's kept
+      # before anything is said about it, so that it's there if the next step fails.
+      - name: Keep the linker's map
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: map-${{ github.sha }}
+          path: build/release/${{ env.PLUGIN_FILE_NAME }}.map
+          if-no-files-found: error
+
+      # What runs as Windows loads the DLL, before the plugin has checked anything, read from that map: none of it
+      # may be the library's, which could look an address up there. Any Python from 3.8 on will do.
+      - name: Look at what runs before the plugin's own checks
+        shell: pwsh
+        run: |
+          python --version
+          python test/early.py "build/release/$env:PLUGIN_FILE_NAME.map"
+
+      # The plugin's two files, by name, and nothing else (Proctor's 4.12): the copy fails if either file is missing. The step fails unless
       # everything under package/, which is what the upload takes, is those two files. Each file's
       # SHA-256 goes to the log and to the run's summary page, so the DLL he installs can be
       # matched to this run.
       - name: Lay out the mod archive
         shell: pwsh
-        env:
-          PLUGIN_FILE_NAME: Underfoot
         run: |
           $ErrorActionPreference = 'Stop'
           $plugins = 'package/F4SE/Plugins'
@@ -119,3 +138,50 @@ jobs:
           name: plugin-${{ github.sha }}
           path: package/
           if-no-files-found: error
+
+  # The DLL itself, on Windows, in a stand-in for the game (test/dll.h): made-up records, a made-up
+  # player and her controller, and a made-up address database. Nothing of the game's is here.
+  stand-in:
+    needs: windows
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      # The test scripts are bash, which won't take Windows line ends.
+      - name: Keep the files' own line ends
+        shell: bash
+        run: git config --global core.autocrlf false
+
+      - name: Check out, with the library
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Get the tests' compiler
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check --no-deps --only-binary=:all: --require-hashes -r test/requirements.txt
+
+      - name: Get the plugin that was just built
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plugin-${{ github.sha }}
+          path: plugin
+
+      - name: Load it and run it
+        shell: bash
+        run: |
+          out="$(cygpath -u "$RUNNER_TEMP")/stand-in"
+          bash test/build.sh "$out"
+          code=0
+          bash test/dll.sh "$out" "plugin/F4SE/Plugins/$PLUGIN_FILE_NAME.dll" | tee "$out/results_dll.txt" || code=$?
+          grep -q '^ALL ' "$out/results_dll.txt" || code=1
+          {
+            echo "## The DLL itself, run in a stand-in for the game"
+            echo "$(grep -c '^  pass' "$out/results_dll.txt") checks passed, $(grep -c '^  FAIL' "$out/results_dll.txt") failed."
+            echo
+            echo '```'
+            grep '^  FAIL' "$out/results_dll.txt" || true
+            tail -n 1 "$out/results_dll.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"

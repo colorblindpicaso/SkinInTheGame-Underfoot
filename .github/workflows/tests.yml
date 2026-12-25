@@ -1,0 +1,73 @@
+# Runs the stand-in game's tests on Windows itself, at every push and by hand, where Scribe's own
+# runs use Wine. None of this is part of the plugin, and the game isn't needed.
+# Every action is pinned to a full commit hash, and the compiler (zig, from PyPI) to its file's hash.
+# No pull-request trigger, as in build.yml.
+name: tests
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      # The test scripts are bash, which won't take Windows line ends.
+      - name: Keep the files' own line ends
+        shell: bash
+        run: git config --global core.autocrlf false
+
+      - name: Check out, with the library
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Get the compiler
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check --no-deps --only-binary=:all: --require-hashes -r test/requirements.txt
+
+      - name: The offsets, against the library's own headers
+        shell: bash
+        run: python -I test/check_layout.py extern/CommonLibF4/CommonLibF4/include src
+
+      - name: The look at what runs before the plugin's own checks (build.yml), on made-up maps
+        shell: bash
+        run: python -I test/early.py test
+
+      - name: The tests
+        shell: bash
+        run: |
+          out="$(cygpath -u "$RUNNER_TEMP")/tests"
+          bash test/build.sh "$out"
+          cd "$out"
+          code=0
+          ./harness.exe | tr -d '\r' | tee results.txt || code=$?
+          grep -q '^ALL ' results.txt || code=1
+          {
+            echo "## The stand-in game's tests, on Windows"
+            echo
+            echo "$(grep -c '^  pass' results.txt) checks passed, $(grep -c '^  FAIL' results.txt) failed."
+            echo
+            echo '```'
+            grep '^  FAIL' results.txt || true
+            tail -n 1 results.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests-${{ github.sha }}
+          path: ${{ runner.temp }}/tests/results.txt
+          if-no-files-found: error

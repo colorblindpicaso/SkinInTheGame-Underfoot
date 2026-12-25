@@ -1,0 +1,508 @@
+Underfoot 0.4.5 (stage B), sixth hold: its test runs, 25 December 2026. Built by zig 0.17.1's clang for Windows and run on Wine 9.0.
+
+1. The plugin's code inside the test program, with a made-up game's memory (build.sh, run.sh): 255 checks, all passed.
+2. The plugin's own DLL, built here with clang in Microsoft's binary form, in a stand-in for the game (dll.sh): 26 checks, all passed. So they are on a DLL built by its own CMakeLists.txt, with GitHub's options.
+3. Planted faults (mutants.py): the plugin broken on purpose in 147 ways, and the tests notice every one. 27 were planted in this hold, all that touch main.cpp and the log. The other 120 touch files that are 0.4.4's, byte for byte, and were planted in its hold.
+4. What runs as Windows loads the DLL, from the linker's map (early.py), below. That DllMain comes with my free build, which takes it from another library's file. Microsoft's has it from the compiler's own runtime.
+5. Ten of Underfoot's own logs from his game (0.3.2 to 0.3.8), last night's among them, played through the rules (harness.exe replay): 3,338 changes under her settle to 618, and 0.4.4 makes the very same lines of them.
+6. With test 50's scripts in the stand-in for the script engine: 0.4.4's runs, since the rules haven't changed. 500 scenes with every quest of ours at work and ten times the usual falls: 34,631 falls, 14,897 of them offered. The script took each once, by its own numbers and nobody else's, and judged it by the rules.
+7. Its sources against Microsoft's own open C++ library (vs-2022-17.14): everything compiles, and nothing asks for a file beside the usual runtime. Clang's stricter warnings and its analyzer: nothing.
+
+==================== 1. The plugin's code ====================
+TEST 1. The table: 156 materials, and what each is to her feet
+  pass  every row has its own ID, a group and a landing
+  pass  hard: 10 of them as he ruled
+  pass  some give: 10 of them as he ruled
+  pass  soft: 15 of them as he ruled
+  pass  cushioning: 2 of them as he ruled
+  pass  a body: 5 of them as he ruled
+  pass  wood of every kind gives, and nothing but an actor's own materials is a body
+TEST 2. The ground settles
+  pass  no reading at first
+  pass  a quarter of a second on stone, and it's stone: 26 passes
+  pass  and it's said once
+  pass  a little less on wood, and it's still stone
+  pass  a little more, and it's wood
+  pass  a threshold that flips every few hundredths of a second for nine seconds: nothing
+  pass  five seconds in the air change nothing
+  pass  and what had begun goes on where it was: 12 passes more
+  pass  a long pause between two passes counts as a tenth of a second, and no more
+  pass  forgotten, it has to settle anew
+TEST 3. Falls
+  pass  three meters, onto something soft: 210.00 units in 0.79 s
+  pass  how long it took, and the game's own record of it
+  pass  it's told once
+  pass  a jump counts from its top: 150.0
+  pass  up onto a ledge: a landing with no drop
+  pass  from the air to swimming: into water
+  pass  from the air to floating: into water
+  pass  one that turns into flight (the console's tcl) is no fall
+  pass  moved six thousand units in one pass: a change of place, and no fall
+  pass  and what she falls at the new place counts from there: 100.0
+  pass  moved and set down in one pass: no fall either
+  pass  700 units lower after two seconds without a pass: she may have fallen that far in the step that such a pause counts for
+  pass  900 units lower after two seconds without a pass: a change of place
+  pass  down, and nothing seen under her: told after a tenth of a second, 10 passes, with the height she came down at
+  pass  seen a little later: it's that
+  pass  off the ground again before it's seen: the landing is told as it stands
+  pass  and the next is a fall of its own: 120.0
+  pass  one that was forgotten has no landing
+  pass  a long slide down a slope is no fall
+TEST 4. The game's materials and layers
+  pass  read: 159 materials
+  pass  each of the table's 156 is what the table says, in a load order of its own, with a file's name written another way
+  pass  one that comes of concrete, two steps up, is stone: "by its parent 00055F39, MaterialStoneConcrete"
+  pass  one that comes of nothing is other, and hard to land on
+  pass  and a number that no form has is nobody's
+  pass  someone's body: "layers: 10 of them; someone's body is on 8 "L_BIPED", 30 "L_CHARCONTROLLER", 32 "DeadBip", 33 "Biped No CC"; number 31 is "StairHelper""
+  pass  "materials: 159 of them, 156 in the table, 2 by a parent, 1 in neither; 159 numbers, 0 shared"
+  pass  a DLC that isn't there, a material that's gone, and two with one number: each is told
+  pass  and of those two the first in the game's list counts: 00012F38
+  pass  no layers' names: the usual four
+  pass  no handler: "TESDataHandler isn't there"
+  pass  a list of files with no names in it: "the game's list of full plugins: number 2 has no name, or no place"
+  pass  no files at all: "the game says it has no plugins"
+  pass  a list as long as a misread: "the game's list of materials reads as 5000000 long"
+  pass  a list that isn't there: "the game's list of materials isn't there"
+  pass  something else among the materials: "the game's list of materials has a "TESRace" in it"
+  pass  something else among the layers: "the game's list of collision layers has a "TESRace" in it"
+  pass  no materials: "the game says it has no materials"
+  pass  a pointer to nowhere among them: "a read of an object faulted (0xC0000005)"
+  pass  a parent that's nowhere isn't followed, and that's told
+  pass  a parent that's something else isn't followed, and that's told
+  pass  one that's its own parent doesn't hold it up for good
+TEST 5. The mod's own globals
+  pass  "globals: 8 looked through; all six of ours are there, as DMT_GroundUnderfoot1"
+  pass  each is where its name says, read and written
+  pass  one that holds no number is none
+  pass  another global that has come to lie where one of ours was: neither read nor written
+  pass  and one that has become something else is left alone
+  pass  the mod's own names go before the tests', however they're written: "globals: 14 looked through; all six of ours are there, as SITG_GroundUnderfoot; DMT_GroundUnderfoot1 is there too, and is left alone"
+  pass  none of them there: "globals: 2 looked through; not there: DMT_GroundUnderfoot1, DMT_GroundUnderfoot1_FallUnits, DMT_GroundUnderfoot1_FallClass, DMT_GroundUnderfoot1_FallSerial, DMT_GroundUnderfoot1_FallSeen, DMT_GroundUnderfoot1_FallFloorUnits. The ground goes unwritten"
+  pass  the ground's alone: "globals: 3 looked through; not there: DMT_GroundUnderfoot1_FallUnits, DMT_GroundUnderfoot1_FallClass, DMT_GroundUnderfoot1_FallSerial, DMT_GroundUnderfoot1_FallSeen, DMT_GroundUnderfoot1_FallFloorUnits. No landing is offered"
+  pass  the ground's is there 2 times: which one is ours, nobody knows, so none is written: "globals: 10 looked through; SITG_GroundUnderfoot is there more than once, so it's left alone; DMT_GroundUnderfoot1 is there too, and is left alone. The ground goes unwritten"
+  pass  the ground's is there 3 times: which one is ours, nobody knows, so none is written: "globals: 11 looked through; SITG_GroundUnderfoot is there more than once, so it's left alone; DMT_GroundUnderfoot1 is there too, and is left alone. The ground goes unwritten"
+  pass  one of a landing's is there twice: "globals: 10 looked through; SITG_GroundUnderfoot_FallSeen is there more than once, so it's left alone; DMT_GroundUnderfoot1 is there too, and is left alone. No landing is offered"
+  pass  the ground's is constant: "globals: 9 looked through; SITG_GroundUnderfoot is constant, so it's left alone; DMT_GroundUnderfoot1 is there too, and is left alone. The ground goes unwritten"
+  pass  one of a landing's is: "globals: 9 looked through; SITG_GroundUnderfoot_FallSeen is constant, so it's left alone; DMT_GroundUnderfoot1 is there too, and is left alone. No landing is offered"
+  pass  looked for once more, and nothing found: what was found before is forgotten
+  pass  something else in a list of nine: "1 of the 8 in the game's list of globals aren't any: the first is a "TESRace""
+  pass  and in a list of nearly fifty: that one is left alone, and ours are found: "globals: 48 looked through; all six of ours are there, as DMT_GroundUnderfoot1; 1 in the list aren't globals and are left alone, the first a "TESRace""
+TEST 6. The ground, from the game's memory to the global
+  pass  before the game's records are read, nothing is written
+  pass  once they are: no reading, and a landing that nobody took is no longer offered
+  pass  a quarter of a second isn't over
+  pass  and then: "ground: 1, stone | on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line"
+  pass  each of the 156 under her in turn: the global says its group, and soft for the 17 that are a body
+  pass  a material that no form has: 6, and told once: "ground: she's on material 0xFCB37EA0, layer 1, which no form of the game's has"
+  pass  no material and no layer (getting into power armor): it stays as it was
+  pass  a ramp over stairs with a material that says nothing: the same
+  pass  one that says stone: stone
+  pass  and other, where it's no ramp, is other
+  pass  someone under her, by layer 8: soft, whatever they wear, and the log says no more than that: "ground: 0, soft | on a body | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line"
+  pass  someone under her, by layer 30: soft, whatever they wear, and the log says no more than that: "ground: 0, soft | on a body | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line"
+  pass  someone under her, by layer 32: soft, whatever they wear, and the log says no more than that: "ground: 0, soft | on a body | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line"
+  pass  someone under her, by layer 33: soft, whatever they wear, and the log says no more than that: "ground: 0, soft | on a body | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line"
+  pass  a body of a material that no form has is a body
+  pass  water under her ankles, or far below her: it's the ground that counts
+  pass  ankle deep and deeper: wet, whatever the bed is: "ground: 4, wet | on 00012F38 "_Dirt" (Material_Dirt), layer 1 | water: 120.0 units deep | on the ground, held up in way 2 by 1 contacts | 0 changes under her since the last such line"
+  pass  swimming, with nothing under her: wet
+  pass  a height of water that's no number is no water
+  pass  someone else writes into the global: it's put right within a pass
+  pass  four seconds in the air: as it was
+  pass  and sliding counts as standing
+  pass  a save loads: no reading, at once
+  pass  nor a fifth of a second later
+  pass  until it has settled anew
+  pass  her race becomes a child's where it is: in that pass there's no reading: "child guard: a child, by test 2, the game's own Child flag. There's no reading for her"
+  pass  and nothing more of hers is read
+  pass  and back
+  pass  and so for the child keyword on her base record
+  pass  the guard is asked at every pass, and the log has a line for each change of its word
+  pass  the pass that finds her cleared writes that down, and reads nothing before the next one has asked again
+  pass  another race on her: asked at once, in the same pass
+  pass  a guard that can't prove itself: no reading
+  pass  holes in the list of races are passed over, and a race that isn't there is missed: "child guard: proved on the game's own records, 9 races: 00013746 has flags 0xC02A15B, 0011D83F has flags 0xC02A15F, 0011EB96 has flags 0xC02A15F; the child keyword is on 2 of the two child races"
+  pass  no controller: no reading, and one again when it's back
+  pass  no middle-high data: no reading, and one again when it's back
+  pass  no player: no reading, and one again when it's back
+  pass  no process: no reading, and one again when it's back
+  pass  a pointer to nowhere on the way to her controller ends the session, and the ground says no reading: "a read of her controller faulted (0xC0000005)"
+  pass  something else where the player should be ends the session, and the ground says no reading: "the player's slot holds an object of class "TESRace""
+  pass  something else where her controller should be ends the session, and the ground says no reading: "where her character controller should be there's an object of class "TESNPC""
+  pass  a pointer into the middle of her controller ends the session, and the ground says no reading: "where her character controller should be there's an object of class "bhkCharProxyController+20""
+  pass  a way of moving that there isn't ends the session, and the ground says no reading: "her controller says that she moves in way 11 and is held up in way 2, and there are no such ways"
+  pass  a way of being held up that there isn't ends the session, and the ground says no reading: "her controller says that she moves in way 0 and is held up in way 3, and there are no such ways"
+  pass  for less than a second it's only no reading: a controller that's being made may say anything
+  pass  ten seconds of it in a menu don't count, and the second goes on after them: "her controller says that she moves in way -1 and is held up in way 2, and there are no such ways"
+  pass  nonsense counts on end, and begins anew after one pass that makes sense
+  pass  nonsense counts on end, and begins anew after one without a controller
+  pass  nonsense counts on end, and begins anew after a load, by its message
+  pass  nonsense counts on end, and begins anew after a load, by the passes that wait for it
+  pass  way 7 of moving, which has no name here, for five seconds: no reading while it lasts, and it's told once
+  pass  way 8 of moving, which has no name here, for five seconds: no reading while it lasts, and it's told once
+  pass  way 9 of moving, which has no name here, for five seconds: no reading while it lasts, and it's told once
+  pass  way 10 of moving, which has no name here, for five seconds: no reading while it lasts, and it's told once
+  pass  a global that can be read and not written ends the session: "one of our own globals can't be written"
+  pass  a pass in which a read faults writes nothing
+  pass  the game's data once more, with materials that can't be read: the new global says no reading, and the old one's place isn't touched: "the game's records don't read as they should: the game's list of materials has a "TESRace" in it"
+  pass  and with globals that can't be: nothing is written where one was before: "the game's records don't read as they should: 1 of the 8 in the game's list of globals aren't any: the first is a "TESRace""
+  pass  records that can't be read ends the session, and the ground says no reading: "the game's records don't read as they should: the game's list of materials has a "TESRace" in it"
+  pass  the game's other kind of controller will do as well
+  pass  and so will one in which the controller's own part comes second, as long as the way leads to that part
+  pass  without the globals it reads and tells the log all the same: "ground: 1, stone | on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line"
+  pass  a line a minute, and one for each thread: "minute: 60.0 seconds, 6000 passes, 6000 of them on the game's main thread; 0 while a save loaded, 1 without the guard's word, 0 without the way to her controller, 0 in the air; under her 1 changes and 1 settled, the global written 1 times; 0 landings, 0 offered; 0.7 microseconds a pass, 0.2 of them the guard's, and 31.7 the longest"
+TEST 7. Landings, from the game's memory to the globals
+  pass  4.2 meters onto concrete, and its number is past the one that was on offer before: "landing 1: 4.20 m (294.0 units), from 8162.8 to 7868.8 in 0.93 s | the game's own: from 116.61 m (8162.8 units), 0.00 s | 0 (hard), on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | now on the ground, held up in way 2, for 134 steps | offered as number 142"
+  pass  the next, before the scripts have taken that one: nothing they may be reading changes
+  pass  taken: the next is offered, five meters onto grass
+  pass  under the floor it isn't offered, and the floor can be changed in play
+  pass  a hop has no line in the log
+  pass  water knee deep breaks a fall, and less of it is the bed under it
+  pass  a dive: "landing 3: 5.00 m (350.0 units), from 8218.8 to 7868.8 in 0.36 s | the game's own: from 117.41 m (8218.8 units), 0.00 s | 4 (deep water) | now swimming, held up in way 0, for 283 steps | offered as number 144"
+  pass  onto someone: a class of its own, and not a word more: "landing 1: 5.00 m (350.0 units), from 8218.8 to 7868.8 in 1.02 s | the game's own: from 117.41 m (8218.8 units), 0.00 s | 5 (a body), on a body | now on the ground, held up in way 2, for 143 steps | offered as number 142"
+  pass  nor when they're under deep water
+  pass  onto a material that no form has: hard
+  pass  onto a ramp that says nothing of the ground: hard as well
+  pass  a save loads in the middle of a fall: no landing, and none from before it
+  pass  and the next has a number past the one that was on offer in that save: scripts that a save caught at 97 can't take it for theirs
+  pass  and if theirs runs ahead with nothing on offer, the plugin's follows, so no old landing looks new, and none has a height
+  pass  one that nobody takes in ten seconds is withdrawn, height and all, and time in a menu doesn't count
+  pass  so the next can wake them, by a number that none has had
+  pass  one that they take after that has no height left to do harm, and the next is a new one again
+  pass  a plugin that stops takes back what's on offer
+  pass  number 142 is withdrawn, and a save has it nowhere: after the load the next is 243, and in another session 242
+  pass  a save's own numbers with a landing on offer come late: what's from before isn't on offer, and the next is 5102: "landing: the numbers have come to stand at 5001 and 5000, which is no landing of this session's. The next goes above 5101"
+  pass  a save's own numbers that agree come late: what's from before isn't on offer, and the next is 5102: "landing: the numbers have come to stand at 5001 and 5001, which is no landing of this session's. The next goes above 5101"
+  pass  a save's own numbers as one of this session's is on offer come late: what's from before isn't on offer, and the next is 5102: "landing: the numbers have come to stand at 5001 and 5000, which is no landing of this session's. The next goes above 5101"
+  pass  where one of ours was there's another form: "DMT_GroundUnderfoot1 isn't there any more, or holds no number"
+  pass  where one of ours was there's another global: "DMT_GroundUnderfoot1 isn't there any more, or holds no number"
+  pass  where one of ours was there's no number: "DMT_GroundUnderfoot1 isn't there any more, or holds no number"
+  pass  where one of ours was there's another global: "DMT_GroundUnderfoot1_FallSeen isn't there any more, or holds no number"
+  pass  where one of ours was there's no number: "DMT_GroundUnderfoot1_FallSerial isn't there any more, or holds no number"
+  pass  before that record has shown that it is one, ours counts: number 142, 1000.0 units
+  pass  a fall of four meters shows that it is, and one of a meter and a half doesn't: "landing: the game's own record of a fall agrees with ours, 300.0 units and 300.0. From here on none counts for more than the game's"
+  pass  then a ride of a thousand units up and down again, which the game has begin below where she lands: no landing: "...| not offered: by the game's own it's 0.0, under 140 units"
+  pass  or a meter and a half above it: "...| not offered: by the game's own it's 100.0, under 140 units"
+  pass  or five meters: a landing of five meters: "...| offered as number 144, for the 350.0 units of the game's own"
+  pass  a record from higher up than ours changes nothing
+  pass  nor does one that's no number: "the game's own: from nothing, 0.00 s | 0"
+  pass  a landing whose height can't be written isn't offered: nothing's written after the write that failed, and the log says so
+  pass  nor by the plugin that has stopped
+  pass  and so when it's the ground's that can't be written: "one of our own globals can't be written"
+  pass  and so when it's the ground's that can't be read: "a read of an object faulted (0x80000001)"
+  pass  on offer while she's moving in a way that has no name: it's withdrawn after a minute, and not before, since the game may be paused
+  pass  on offer while she's without a controller: it's withdrawn after a minute, and not before, since the game may be paused
+  pass  on offer while she's without the guard's word: it's withdrawn after a minute, and not before, since the game may be paused
+  pass  in mid-air she comes into another world: that's no fall
+  pass  or into a room
+  pass  or from one room to another, with nothing between
+  pass  or over there by way of nowhere
+  pass  or six hundred units to the side in one pass
+  pass  put 600 units lower in the air, in the same place: what she did before that is forgotten
+  pass  put 600 units higher in the air, in the same place: what she did before that is forgotten
+  pass  a fall of three hundred meters, at 5537 units a second in the end, with a quarter of a second lost now and then: it's one fall, of 22131 units
+  pass  a landing that still waits for its ground as she's moved: forgotten too, and the log says so
+  pass  she drifts six hundred units to the side in thirty passes: that's a fall
+  pass  from one cell of her world into the next: so is that
+  pass  and one in which her cell can't be seen for a moment
+  pass  her controller changes in the middle of one: no landing
+  pass  from a number that's none, they go on from the highest there was
+  pass  and at sixteen million, where a float still counts by ones, they end: "...| not offered: there are no numbers left"
+  pass  without the falls' own globals: the ground is written, and no landing is offered
+  pass  half an hour at random: what's offered never changes under its number, no number is used twice, what's withdrawn has no height, and no global says what it shouldn't (131 landings offered, 26 withdrawn, 7 taken late)
+TEST 8. How it starts
+  pass  the task and the listener are in place: "a permanent task is registered: it reads her on each pass of the Script Extender's queue"
+  pass  before the game's data has loaded, nothing
+  pass  an ID that's missing: "idle for the rest of the session: PlayerCharacter's singleton, ID 2690919, isn't in the address database, or is there twice"
+  pass  an ID that's there twice: "idle for the rest of the session: PlayerCharacter's singleton, ID 2690919, isn't in the address database, or is there twice"
+  pass  a slot outside the game's data: "idle for the rest of the session: TESDataHandler's singleton, ID 2688883, isn't in the game's data"
+  pass  a section that isn't there: "idle for the rest of the session: a section of the game's image wasn't found"
+  pass  an older Script Extender's tasks: "idle for the rest of the session: the Script Extender has no messaging interface, or no permanent tasks"
+  pass  no listener taken: "idle for the rest of the session: the Script Extender took no listener"
+  pass  the table of tasks leads to nowhere: it stays loaded, idle, and the messages it still gets do no harm: "idle for the rest of the session: a fault while loading (0xC0000005)"
+  pass  the table of tasks leads to code that isn't any: it stays loaded, idle, and the messages it still gets do no harm: "idle for the rest of the session: a fault while loading (0xC000001D)"
+  pass  the table of tasks leads to a breakpoint: it stays loaded, idle, and the messages it still gets do no harm: "idle for the rest of the session: a fault while loading (0x80000003)"
+  pass  no stack left while it loads, and its guard page back in place: "idle for the rest of the session: a fault while loading (0xC00000FD)"
+  pass  no stack left while it loads, and its guard page gone for good: "idle for the rest of the session: a fault while loading (0xC00000FD); and the stack's own guard page couldn't be put back"
+  pass  "id: PlayerCharacter..." breaks off in the middle: it's gone and no other, on any thread, and then the log says "idle for the rest of the session: a fault while loading (0xC0000005)"
+  pass  "a permanent task is registered..." breaks off in the middle: it's gone and no other, on any thread, and then the log says "idle for the rest of the session: a fault while loading (0xC0000005)"
+  pass  "idle for the rest..." breaks off in the middle: it's gone and no other, on any thread, and it's idle all the same
+  pass  a line of a pass breaks off in the middle: "idle for the rest of the session: a fault in a pass (0xC0000005)", nobody waits for the lock it had, and the ground says no reading, after a load too
+  pass  and one of a message's: "idle for the rest of the session: a fault in a message from the Script Extender (0xC0000005)"
+  pass  a stop that leaves a page without its guard says so
+  pass  the address database's file: missing, short, empty or nonsense, it's refused; whole, it isn't
+  pass  while it's held open, nobody can take it away or lock it, and the library can read it
+  pass  and afterwards it's free again
+TEST 9. A session
+  pass  the game's data has loaded: "globals: 8 looked through; all six of ours are there, as DMT_GroundUnderfoot1"
+  pass  she stands on concrete: "ground: 1, stone | on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line"
+  pass  while a save loads, nothing is read and nothing written
+  pass  the moment it has loaded: no reading, and no landing from before
+  pass  and then what's under her there
+  pass  after a load that failed too, and the log says that it did
+  pass  a load that takes nearly ten minutes is a load
+  pass  one that never says it's over doesn't stop it for good, and nothing from before it counts
+  pass  and on it goes
+  pass  a new game: no reading
+  pass  and one again
+  pass  the game's data loaded once more: its records are read again, and on it goes
+  pass  what it can't make sense of ends it, and the ground says no reading: "idle for the rest of the session: her controller says that she moves in way 77 and is held up in way 2, and there are no such ways"
+  pass  a save loaded after that brings back an old ground, and it's put to no reading again
+  pass  and otherwise idle is idle
+  pass  nor does the game's data loaded anew leave an old ground standing: an idle plugin finds the new globals
+  pass  a message from the Script Extender waits for a pass that's under way
+  pass  a thousand lines in a minute: 100 written, and room for 10 more of the child guard's
+  pass  "log: 990 lines left out of that minute"
+  pass  the last line but one that a session can hold
+  pass  the last says so, and the plugin is idle
+  pass  and the ground says no reading then too
+  pass  a last line that says why it stops needs no other
+  pass  no handler: "idle for the rest of the session: the game's records don't read as they should: TESDataHandler isn't there"
+TEST 10. Passes on several threads at once
+  pass  13 loads, 3814 passes on the game's thread and 3190944 on four others: no fault, nobody stuck, and the ground right 13 times
+  pass  a pass that finds another at work leaves it to it, and the next does its own
+  pass  the log names each thread once: 5 lines
+TEST 11. Memory gone wrong
+  pass  a page with a guard on it, as at the end of a thread's stack: neither read nor written, and its guard is back on each time: "a read of a page with a guard on it faulted (0x80000001)"
+  pass  a page whose guard can't be put back is told of, and one that has it again isn't
+  pass  and if the address that Windows names isn't in what was being read, or it names none, no page is changed, and that's told of too
+  pass  whichever thread it was on, and whatever faults come after it; and once it's been asked for, it's done with
+  pass  an address in the middle of an object leads to no object, but to a part of one: "TESNPC+158"
+  pass  20000 rounds with something of the game's gone wrong: 9283 times it stops, and never is anything written but our own globals' values
+  pass  and it never hangs: the longest round took 2 ms
+        | 10717  it goes on
+        |  5043  a read of an object faulted 
+        |  1721  the player's slot holds an object of class 
+        |   694  a read of her process's middle-high data faulted 
+        |   601  a read of her controller faulted 
+        |   311  where her character controller should be there's an object of class 
+        |   308  the game's records don't read as they should
+        |   182  a read of a name's entry faulted 
+        |   163  the address of her process's middle-high data reads as 0x7
+        |   150  the address of her controller reads as 0x3DF
+        |     8  a read of the game's list of globals faulted 
+        |     8  a read of a global's name faulted 
+TEST 12. What a pass costs
+  pass  a thousand passes with her standing, and five hundred in the air: the heap is asked for nothing (0 and 0 times)
+  pass  nor while the guard says no, or hasn't proved itself (0 and 0)
+  pass  a hundred thousand things that are no object of the game's: none is kept in mind (0 times)
+  pass  and the log says once a minute what a pass takes: "...offered; 0.8 microseconds a pass, 0.3 of them the guard's, and 22.9 the longest"
+ALL 255 CHECKS PASSED
+
+==================== 2. The plugin's own DLL ====================
+TEST 1. The plugin's own DLL: what it says of itself, and what it refuses
+  pass  this program carries the game's version
+  pass  the old game: "refused: this build wasn't made for runtime 1.10.163.0; nothing changed"
+  pass  its version data: Underfoot 0.4.5, no author, 1.10.984 alone, by Address Library and by next-gen's layouts, Script Extender 0.7.2 or later
+  pass  a later game: "refused: this build wasn't made for runtime 1.11.191.0; nothing changed"
+  pass  an older Script Extender: "refused: Script Extender 0.7.1.0 is older than 0.7.2.0; nothing changed"
+  pass  the Creation Kit: "refused: the Creation Kit; nothing changed"
+  pass  no address database: "refused: Address Library's file for 1.10.984.0 isn't there, or isn't whole; nothing changed"
+  pass  one that's cut short: "refused: Address Library's file for 1.10.984.0 isn't there, or isn't whole; nothing changed"
+  pass  one that's empty: "refused: Address Library's file for 1.10.984.0 isn't there, or isn't whole; nothing changed"
+TEST 2. The plugin's own DLL: a session
+  pass  it loads and finds two addresses; its task and its listener are in: "Underfoot 0.4.5.0 loading, built from no commit (a local build): game runtime 1.10.984.0, Script Extender 0.7.2.0"
+  pass  before the game's data has loaded, nothing is written
+  pass  then the guard proves itself, the records are read, and the ground says no reading: "materials: 159 of them, 156 in the table, 2 by a parent, 1 in neither; 159 numbers, 0 shared"
+  pass  she stands on concrete: "ground: 1, stone | on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line"
+  pass  on grass: 0
+  pass  a fall of five meters is offered: "landing 1: 5.00 m (350.0 units), from 8218.8 to 7868.8 in 0.09 s | the game's own: from 0.00 m (0.0 units), 0.00 s | 0 (hard), on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | now on the ground, held up in way 2, for 0 steps | offered as number 142"
+  pass  nothing while a save loads, and after it there's no reading, and no landing from before
+  pass  until the ground has settled
+  pass  no reading of a child, and nothing more of her read; again when she's grown: "child guard: a child, by test 2, the game's own Child flag. There's no reading for her"
+  pass  a pass on a thread of its own is told: "passes come on thread 268, not the game's main thread, which is 264"
+  pass  and it never went idle
+        its log:
+        | Underfoot 0.4.5.0 loading, built from no commit (a local build): game runtime 1.10.984.0, Script Extender 0.7.2.0
+        | id: PlayerCharacter's singleton, ID 2690919, offset 0x26CF00
+        | id: TESDataHandler's singleton, ID 2688883, offset 0x26CF08
+        | a permanent task is registered: it reads her on each pass of the Script Extender's queue
+        | game data: loading
+        | game data: ready
+        | globals: 8 looked through; all six of ours are there, as DMT_GroundUnderfoot1
+        | child guard: proved on the game's own records, 4 races: 00013746 has flags 0xC02A15B, 0011D83F has flags 0xC02A15F, 0011EB96 has flags 0xC02A15F; the child keyword is on 2 of the two child races
+        | materials: 5 full plugins; of the table's: Fallout4.esm is number 0x00; DLCNukaWorld.esm is number 0x03; DLCworkshop02.esm is number 0x04; DLCCoast.esm is number 0x02
+        | materials: 159 of them, 156 in the table, 2 by a parent, 1 in neither; 159 numbers, 0 shared
+        | layers: 10 of them; someone's body is on 8 "L_BIPED", 30 "L_CHARCONTROLLER", 32 "DeadBip", 33 "Biped No CC"; number 31 is "StairHelper"
+        | passes come on thread 264, the game's main thread
+        | child guard: clear: her race is 00013746, flags 0xC02A15B; her base record's is 00013746, flags 0xC02A15B; keywords {00013794, 0002CB72}
+        | her controller is a bhkCharProxyController
+        | ground: 1, stone | on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line
+        | ground: 0, soft | on 00012F46 "Grass" (MaterialGrass), layer 1 | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line
+        | landing 1: 5.00 m (350.0 units), from 8218.8 to 7868.8 in 0.09 s | the game's own: from 0.00 m (0.0 units), 0.00 s | 0 (hard), on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | now on the ground, held up in way 2, for 0 steps | offered as number 142
+        | ground: 1, stone | on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line
+        | a save is loading: nothing's read until it has
+        | the save has loaded
+        | child guard: clear: her race is 00013746, flags 0xC02A15B; her base record's is 00013746, flags 0xC02A15B; keywords {00013794, 0002CB72}
+        | ground: 1, stone | on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line
+        | child guard: a child, by test 2, the game's own Child flag. There's no reading for her
+        | child guard: clear: her race is 00013746, flags 0xC02A15B; her base record's is 00013746, flags 0xC02A15B; keywords {00013794, 0002CB72}
+        | ground: 1, stone | on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | water: none here | on the ground, held up in way 2 by 1 contacts | 0 changes under her since the last such line
+        | passes come on thread 268, not the game's main thread, which is 264
+TEST 3. The plugin's own DLL: when something goes wrong
+  pass  the way to her controller leads nowhere: "idle for the rest of the session: a read of her controller faulted (0xC0000005)", and the ground says no reading from then on
+  pass  something else where the player should be: "idle for the rest of the session: the player's slot holds an object of class "TESRace"", and the ground says no reading from then on
+  pass  a line of a pass breaks off in the middle, with a bad address: "idle for the rest of the session: a fault in a pass (0xC0000005)", and the ground says no reading from then on
+  pass          and that line did
+  pass  a bad address in the middle of writing line 3 of the 4 it writes as it loads: that line's gone and no other, and the plugin stays: "idle for the rest of the session: a fault while loading (0xC0000005)"
+  pass  a bad address in the middle of writing line 4 of the 4 it writes as it loads: that line's gone and no other, and the plugin stays: "idle for the rest of the session: a fault while loading (0xC0000005)"
+ALL 26 CHECKS PASSED
+
+==================== 3. Planted faults, and what noticed each ====================
+  caught  the ground settles at once (test 2): a quarter of a second on stone, and it's stone: 1 passes
+  caught  what flips goes on counting (test 2): a little less on wood, and it's still stone
+  caught  time in the air counts (test 2): and what had begun goes on where it was: 11 passes more
+  caught  a time in the air begins it anew (test 2): and what had begun goes on where it was: 26 passes more
+  caught  a long pause settles it (test 2): a long pause between two passes counts as a tenth of a second, and no more
+  caught  a jump counts from where it began (test 3): a jump counts from its top: 110.0
+  caught  a change of place in the air is a fall (test 3): moved six thousand units in one pass: a change of place, and no fall
+  caught  a change of place at the landing is a fall (test 3): moved and set down in one pass: no fall either
+  caught  flight ends in a landing (test 3): one that turns into flight (the console's tcl) is no fall
+  caught  a landing doesn't wait to see what it's on (test 3): down, and nothing seen under her: told after a tenth of a second, 0 passes, with the height she came down at
+  caught  a landing waits for good (test 3): down, and nothing seen under her: told after a tenth of a second, 50 passes, with the height she came down at
+  caught  water is ground (test 3): from the air to swimming: into water
+  caught  up again too soon, the landing is lost (test 3): off the ground again before it's seen: the landing is told as it stands
+  caught  a file's place is where it's found (test 4): a DLC that isn't there, a material that's gone, and two with one number: each is told
+  caught  a file's name counts by its letters' size (test 4): each of the table's 156 is what the table says, in a load order of its own, with a file's name written another way
+  caught  a material's parents aren't asked (test 4): one that comes of concrete, two steps up, is stone: "in no table"
+  caught  parents go on for ever (test 4): it never came back
+  caught  anything may be in the list of materials (test 4): something else among the materials: ""
+  caught  anything may be in the list of layers (test 4): something else among the layers: ""
+  caught  the last of two with one number counts (test 4): and of those two the first in the game's list counts: 00043DCC
+  caught  a dead body's layer isn't one (test 4): someone's body: "layers: 10 of them; someone's body is on 8 "L_BIPED", 30 "L_CHARCONTROLLER", 33 "Biped No CC"; number 31 is "StairHelper""
+  caught  a list of any length is read (test 4): a list as long as a misread: "a read of the game's list of materials faulted (0xC0000005)"
+  caught  the tests' names go before the mod's own (test 5): the mod's own names go before the tests', however they're written: "globals: 14 looked through; all six of ours are there, as DMT_GroundUnderfoo
+  caught  a parent that's no material is followed (test 4): a parent that's nowhere isn't followed, and that's told
+  caught  the first of two globals counts (test 5): the ground's is there 2 times: which one is ours, nobody knows, so none is written: "globals: 10 looked through; all six of ours are there, as S
+  caught  a constant global is written (test 5): the ground's is constant: "globals: 9 looked through; all six of ours are there, as SITG_GroundUnderfoot; DMT_GroundUnderfoot1 is there too, and
+  caught  what was found before is kept (test 5): looked for once more, and nothing found: what was found before is forgotten
+  caught  a global isn't looked at again before it's written (test 5): another global that has come to lie where one of ours was: neither read nor written
+  caught  another global where one of ours was will do (test 5): another global that has come to lie where one of ours was: neither read nor written
+  caught  so will something else with the same number (test 5): and one that has become something else is left alone
+  caught  a global that's lost isn't missed (test 7): where one of ours was there's another form: ""
+  caught  one odd thing in the list of globals ends the session (test 5): and in a list of nearly fifty: that one is left alone, and ours are found: "(no such line)"
+  caught  a list of anything will do for the globals (test 5): something else in a list of nine: ""
+  caught  the tests' globals beside the mod's own go untold (test 5): the ground's is there 2 times: which one is ours, nobody knows, so none is written: "globals: 10 looked through; SITG_GroundUnderfoot is there m
+  caught  the child guard isn't asked (test 6): nor a fifth of a second later
+  caught  the guard is asked once and never again (test 6): her race becomes a child's where it is: in that pass there's no reading: "(no such line)"
+  caught  the pass in which the guard's word changes reads on (test 6): nor a fifth of a second later
+  caught  a child's ground stays as it was (test 6): nor a fifth of a second later
+  caught  her controller may be anything (test 6): something else where her controller should be ends the session, and the ground says no reading: ""
+  caught  the way to her controller may lead anywhere into it (test 6): a pointer into the middle of her controller ends the session, and the ground says no reading: ""
+  caught  the controller's part has to come first (test 6): and so will one in which the controller's own part comes second, as long as the way leads to that part
+  caught  one bad reading ends the session (test 6): for less than a second it's only no reading: a controller that's being made may say anything
+  caught  nonsense adds up over what makes sense (test 6): nonsense counts on end, and begins anew after one pass that makes sense
+  caught  and over the passes that wait for a load (test 6): nonsense counts on end, and begins anew after a load, by the passes that wait for it
+  caught  nonsense counts in a menu too (test 6): ten seconds of it in a menu don't count, and the second goes on after them: "her controller says that she moves in way -1 and is held up in way 
+  caught  a way of moving that there isn't will do (test 6): a way of moving that there isn't ends the session, and the ground says no reading: ""
+  caught  one that has no name here ends the session (test 6): way 7 of moving, which has no name here, for five seconds: no reading while it lasts, and it's told once
+  caught  one that has no name here is ground (test 6): way 7 of moving, which has no name here, for five seconds: no reading while it lasts, and it's told once
+  caught  a pass that went wrong goes on to write (test 6): a pass in which a read faults writes nothing
+  caught  once the ground's global has failed, the numbers are gone on with (test 7): and so when it's the ground's that can't be read: "a read of an object faulted (0x80000001)"
+  caught  a global that can't be written is tried for ever (test 6): a global that can be read and not written ends the session: ""
+  caught  the materials come before the globals (test 6): the game's data once more, with materials that can't be read: the new global says no reading, and the old one's place isn't touched: "the game's
+  caught  a body has its material's kind (test 6): someone under her, by layer 8: soft, whatever they wear, and the log says no more than that: "ground: 3, metal | on 00012F3B "MetalHeavy" (Mater
+  caught  the log says what a body is made of (test 6): someone under her, by layer 8: soft, whatever they wear, and the log says no more than that: "ground: 0, soft | on 00012F3B "MetalHeavy" (Materi
+  caught  a body of a strange material is told (test 6): a body of a material that no form has is a body
+  caught  a ramp over stairs is ground whatever it says (test 6): a ramp over stairs with a material that says nothing: the same
+  caught  no material at all is ground (test 6): no material and no layer (getting into power armor): it stays as it was
+  caught  water counts from the first drop (test 6): water under her ankles, or far below her: it's the ground that counts
+  caught  the water's height is taken for the world's (test 6): ankle deep and deeper: wet, whatever the bed is: "(no such line)"
+  caught  she who slides isn't on the ground (test 6): and sliding counts as standing
+  caught  a global someone else wrote stays (test 6): someone else writes into the global: it's put right within a pass
+  caught  a load keeps the ground (test 6): once they are: no reading, and a landing that nobody took is no longer offered
+  caught  a load forgets nothing of what had settled (test 6): nor a fifth of a second later
+  caught  a landing from before a load is offered after it (test 7): a plugin that stops takes back what's on offer
+  caught  a number is used again once it's withdrawn (test 7): 4.2 meters onto concrete, and its number is past the one that was on offer before: "landing 1: 4.20 m (294.0 units), from 8162.8 to 7868.8 in 0.
+  caught  a save's numbers that come late aren't minded (test 7): one that nobody takes in ten seconds is withdrawn, height and all, and time in a menu doesn't count
+  caught  only the scripts' own of the two is (test 7): a save's own numbers with a landing on offer come late: what's from before isn't on offer, and the next is 5101: "landing: the numbers have come
+  caught  with nothing to spare (test 7): one that nobody takes in ten seconds is withdrawn, height and all, and time in a menu doesn't count
+  caught  a landing out of a save is taken for one of this session's (test 7): a save's own numbers as one of this session's is on offer come late: what's from before isn't on offer, and the next is 5001: "landing: the numb
+  caught  the one a save had on offer is used again (test 7): 4.2 meters onto concrete, and its number is past the one that was on offer before: "landing 1: 4.20 m (294.0 units), from 8162.8 to 7868.8 in 0.
+  caught  what's withdrawn keeps its height (test 7): and if theirs runs ahead with nothing on offer, the plugin's follows, so no old landing looks new, and none has a height
+  caught  one that's taken late isn't told (test 7): one that they take after that has no height left to do harm, and the next is a new one again
+  caught  another world is the same place (test 7): in mid-air she comes into another world: that's no fall
+  caught  a room is no place of its own (test 7): or into a room
+  caught  every cell is a place of its own (test 7): from one cell of her world into the next: so is that
+  caught  where she can't be seen is a place (test 7): and one in which her cell can't be seen for a moment
+  caught  she goes any way to the side in a pass (test 7): or six hundred units to the side in one pass
+  caught  two numbers that differ with nothing on offer are left (test 7): and if theirs runs ahead with nothing on offer, the plugin's follows, so no old landing looks new, and none has a height
+  caught  a landing nobody takes is on offer for good (test 7): one that nobody takes in ten seconds is withdrawn, height and all, and time in a menu doesn't count
+  caught  time in a menu counts against it (test 7): one that nobody takes in ten seconds is withdrawn, height and all, and time in a menu doesn't count
+  caught  an offer waits for good while she can't be read (test 7): on offer while she's moving in a way that has no name: it's withdrawn after a minute, and not before, since the game may be paused
+  caught  and that time counts in full, though the game may be paused (test 7): on offer while she's moving in a way that has no name: it's withdrawn after a minute, and not before, since the game may be paused
+  caught  a landing whose height couldn't be written is offered (test 7): a landing whose height can't be written isn't offered: nothing's written after the write that failed, and the log says so
+  caught  a number that was withdrawn before a load is used again after it (test 7): and the next has a number past the one that was on offer in that save: scripts that a save caught at 97 can't take it for theirs
+  caught  or in the next session (test 7): 4.2 meters onto concrete, and its number is past the one that was on offer before: "landing 1: 4.20 m (294.0 units), from 8162.8 to 7868.8 in 0.
+  caught  a fast fall is taken for a change of place (test 7): a fall of three hundred meters, at 5537 units a second in the end, with a quarter of a second lost now and then: it's one fall, of 149 units
+  caught  she can be put six hundred units lower and it's a fall (test 7): put 600 units lower in the air, in the same place: what she did before that is forgotten
+  caught  a landing that still waits is forgotten unsaid (test 7): a landing that still waits for its ground as she's moved: forgotten too, and the log says so
+  caught  the next is offered before the last is taken (test 7): the next, before the scripts have taken that one: nothing they may be reading changes
+  caught  a landing of any height is offered (test 7): under the floor it isn't offered, and the floor can be changed in play
+  caught  a ride through the air is a fall (test 7): then a ride of a thousand units up and down again, which the game has begin below where she lands: no landing: "...| offered as number 144"
+  caught  the game's own record counts before it has shown that it is one (test 7): before that record has shown that it is one, ours counts: number 40, 0.0 units
+  caught  a hop shows it (test 7): a fall of four meters shows that it is, and one of a meter and a half doesn't: "landing: the game's own record of a fall agrees with ours, 100.0
+  caught  so does a record that's nowhere near (test 7): before that record has shown that it is one, ours counts: number 40, 0.0 units
+  caught  a record that's no number counts (test 7): nor does one that's no number: "the game's own: from nothing, 0.00 s | 0"
+  caught  a record from higher up makes a fall longer (test 7): a record from higher up than ours changes nothing
+  caught  a landing half written is told as offered (test 7): a landing whose height can't be written isn't offered: nothing's written after the write that failed, and the log says so
+  caught  a long pause allows for a long way (test 3): 900 units lower after two seconds without a pass: a change of place
+  caught  a fall goes on in another controller (test 7): her controller changes in the middle of one: no landing
+  caught  deep water is as hard as its bed (test 7): water knee deep breaks a fall, and less of it is the bed under it
+  caught  ankle-deep water breaks a fall (test 7): water knee deep breaks a fall, and less of it is the bed under it
+  caught  a landing on a body is one on its material (test 7): onto someone: a class of its own, and not a word more: "landing 1: 5.00 m (350.0 units), from 8218.8 to 7868.8 in 1.02 s | the game's own: from 
+  caught  the numbers never end (test 7): and at sixteen million, where a float still counts by ones, they end: "...| offered as number 1.6e+07"
+  caught  a bad read isn't caught (test 6): it stopped
+  caught  a guard page is left without its guard (test 11): a page with a guard on it, as at the end of a thread's stack: neither read nor written, and its guard is back on each time: ""
+  caught  the page that Windows names has its guard back wherever it lies (test 11): and if the address that Windows names isn't in what was being read, or it names none, no page is changed, and that's told of too
+  caught  so has the one just past what was being read (test 11): and if the address that Windows names isn't in what was being read, or it names none, no page is changed, and that's told of too
+  caught  an address that Windows doesn't give is taken for one (test 11): and if the address that Windows names isn't in what was being read, or it names none, no page is changed, and that's told of too
+  caught  what isn't an object of the game's is kept in mind (test 12): a hundred thousand things that are no object of the game's: none is kept in mind (100015 times)
+  caught  one that can't be put back goes untold (test 11): a page whose guard can't be put back is told of, and one that has it again isn't
+  caught  the next fault makes the last one forgotten (test 11): whichever thread it was on, and whatever faults come after it; and once it's been asked for, it's done with
+  caught  the middle of an object passes for its start (test 11): an address in the middle of an object leads to no object, but to a part of one: "TESNPC"
+  caught  a part of an object is all that the object is (test 11): an address in the middle of an object leads to no object, but to a part of one: "TESNPC+158"
+  caught  a guard that hasn't proved itself is believed (test 6): a guard that can't prove itself: no reading
+  caught  a hole in the list of races is a race that can't be read (test 6): holes in the list of races are passed over, and a race that isn't there is missed: "child guard: it couldn't prove itself on this game's records
+  caught  a race that isn't there isn't missed (test 6): holes in the list of races are passed over, and a race that isn't there is missed: "child guard: proved on the game's own records, 9 races: 0001
+  caught  asking takes memory of its own (test 12): a thousand passes with her standing, and five hundred in the air: the heap is asked for nothing (2000 and 1000 times)
+  caught  a pass that found nothing new still writes words (test 12): a thousand passes with her standing, and five hundred in the air: the heap is asked for nothing (3000 and 1500 times)
+  caught  the time that a pass takes isn't kept (test 12): and the log says once a minute what a pass takes: "...offered; 0.0 microseconds a pass, 1.1 of them the guard's, and 4326.3 the longest"
+  caught  nor the guard's part of it (test 12): and the log says once a minute what a pass takes: "...offered; 4.0 microseconds a pass, 0.0 of them the guard's, and 5204.2 the longest"
+  caught  a load doesn't stop it (test 9): while a save loads, nothing is read and nothing written
+  caught  a load that never ends stops it for good (test 9): one that never says it's over doesn't stop it for good, and nothing from before it counts
+  caught  three minutes are enough for any load (test 9): a load that takes nearly ten minutes is a load
+  caught  after a load that never ended it goes on where it was (test 9): one that never says it's over doesn't stop it for good, and nothing from before it counts
+  caught  a message doesn't wait for a pass (test 9): a message from the Script Extender waits for a pass that's under way
+  caught  an idle plugin doesn't look up its globals anew (test 9): nor does the game's data loaded anew leave an old ground standing: an idle plugin finds the new globals
+  caught  a last line follows the last line (test 9): a last line that says why it stops needs no other
+  caught  a plugin that stops leaves its last ground (test 9): a save loaded after that brings back an old ground, and it's put to no reading again
+  caught  a save loaded after that brings it back (test 9): a save loaded after that brings back an old ground, and it's put to no reading again
+  caught  the log never ends (test 9): the last says so, and the plugin is idle
+  caught  a minute's lines never end (test 9): a thousand lines in a minute: 1000 written, and room for 100 more of the child guard's
+  caught  an address outside the data section will do (test 8): a slot outside the game's data: "(no such line)"
+  caught  an ID that's there twice will do (test 8): an ID that's there twice: "(no such line)"
+  caught  an address file cut short will do (test 8): the address database's file: missing, short, empty or nonsense, it's refused; whole, it isn't
+  caught  a fault while it loads goes on to the Script Extender (test 8): it stopped
+  caught  a fault of another kind while it loads goes on (test 8): it stopped
+  caught  a page left without its guard goes untold as it stops (test 8): a stop that leaves a page without its guard says so
+  caught  a fault in a pass goes on into the game (test 8): it stopped
+  caught  a pass that broke keeps the lock (test 8): it never came back
+  caught  a fault in a message goes on into the Script Extender (test 8): it stopped
+  caught  the line that says something broke has no net of its own (test 8): it stopped
+  caught  the stack's own guard isn't asked for (test 8): no stack left while it loads, and its guard page back in place: "idle for the rest of the session: a fault while loading (0xC00000FD)"
+  caught  nor told of when it's gone (test 8): no stack left while it loads, and its guard page gone for good: "idle for the rest of the session: a fault while loading (0xC00000FD)"
+  caught  a load that failed is told as one that didn't (test 9): after a load that failed too, and the log says that it did
+  caught  a busy minute leaves no room for the guard's lines (test 9): a thousand lines in a minute: 110 written, and room for 0 more of the child guard's
+  caught  the address file isn't held open (test 8): while it's held open, nobody can take it away or lock it, and the library can read it
+  caught  two passes at once (test 10): a pass that finds another at work leaves it to it, and the next does its own
+147 of 147 caught
+
+==================== 4. What runs as Windows loads the DLL ====================
+  look here    DllMain  (xinput1_4:XINPUT1_4.dll)
+  fine         _GLOBAL__sub_I_main.cpp  (main.obj)
+  fine         _GLOBAL__I_000100  (libc++:chrono.cpp.obj)
+  it asks for bcrypt.dll, d3d11.dll, d3dcompiler_47.dll, dbghelp.dll, dxgi.dll, kernel32.dll, ole32.dll, shell32.dll, ucrtbase.dll, user32.dll, vcruntime140.dll, version.dll, xinput1_4.dll
+  of vcruntime140.dll: ??_7type_info@@6B@, _CxxThrowException, __C_specific_handler, __CxxFrameHandler3, __std_terminate, __uncaught_exceptions, _purecall, memchr, memcmp, memcpy, memmove, memset
+2 start-up objects among 8938 names, and none of them the library's

@@ -1,0 +1,32 @@
+// Made by CMake from cmake/version.rc.in at configure time: change the values in CMakeLists.txt,
+// not here. These are the details Windows shows on the DLL's Properties page. Every value is a
+// plain number or a string, so no Windows header is needed.
+1 VERSIONINFO
+FILEVERSION @PROJECT_VERSION_MAJOR@, @PROJECT_VERSION_MINOR@, @PROJECT_VERSION_PATCH@, 0
+PRODUCTVERSION @PROJECT_VERSION_MAJOR@, @PROJECT_VERSION_MINOR@, @PROJECT_VERSION_PATCH@, 0
+FILEFLAGSMASK 0x3FL
+FILEFLAGS @PLUGIN_FILE_FLAGS@
+FILEOS 0x40004L
+FILETYPE 0x2L
+FILESUBTYPE 0x0L
+BEGIN
+	BLOCK "StringFileInfo"
+	BEGIN
+		BLOCK "040904B0"
+		BEGIN
+			VALUE "Comments", "@PLUGIN_COMMENTS@"
+			VALUE "CompanyName", "@PLUGIN_AUTHOR@"
+			VALUE "FileDescription", "@PLUGIN_DESCRIPTION@"
+			VALUE "FileVersion", "@PROJECT_VERSION@.0"
+			VALUE "InternalName", "@PLUGIN_NAME@"
+			VALUE "LegalCopyright", "@PLUGIN_LICENSE_LINE@"
+			VALUE "OriginalFilename", "@PLUGIN_NAME@.dll"
+			VALUE "ProductName", "@PLUGIN_PRODUCT@"
+			VALUE "ProductVersion", "@PROJECT_VERSION@.0"
+		END
+	END
+	BLOCK "VarFileInfo"
+	BEGIN
+		VALUE "Translation", 0x409, 1200
+	END
+END
