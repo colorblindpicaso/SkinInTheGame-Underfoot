@@ -61,7 +61,7 @@ static void TestTable()
 		sane = sane && ids.emplace(entry.file, entry.localID).second && entry.group >= 0 && entry.group <= 5 && entry.landing <= 5 && entry.landing != 4 && entry.localID != 0 && entry.localID < 0x1000000;
 	}
 	Check(std::size(MaterialTable::kEntries) == 156 && sane, "every row has its own ID, a group and a landing");
-	// His ruling of 11 December 2026, 2:25 p.m., on section 4.6: some of each class, by name.
+	// Some of each landing class, by name, as the design has them.
 	const std::map<std::uint32_t, std::vector<std::string_view>> ruled{
 		{ 0, { "MaterialStoneConcrete", "MaterialStoneBrick", "MaterialGroundTileVinyl", "Material_Glass", "MaterialDirtSnowIce", "MaterialMetalStairs", "MaterialSubwayGate", "MaterialMetalVertibirdChassisLarge", "MaterialBodyBone", "Material_Other" } },
 		{ 1, { "Material_Wood", "MaterialWoodStairs", "MaterialWoodCrate", "MaterialMetalBarrel", "MaterialMetalSign", "MaterialMetalChairFolding", "MaterialMetalShoppingCart", "MaterialPlasticTrafficCone", "MaterialDirtGravel", "MaterialClothCarpet" } },
@@ -71,7 +71,7 @@ static void TestTable()
 	};
 	for (const auto& [landing, names] : ruled) {
 		const bool right = std::ranges::all_of(names, [&](std::string_view a_name) { return row(a_name) != std::end(MaterialTable::kEntries) && row(a_name)->landing == landing; });
-		Check(right, std::format("{}: {} of them as he ruled", Ground::NameOf(static_cast<Landing>(landing)), names.size()));
+		Check(right, std::format("{}: {} of them as the design has them", Ground::NameOf(static_cast<Landing>(landing)), names.size()));
 	}
 	const bool wood = std::ranges::all_of(MaterialTable::kEntries, [](const MaterialTable::Entry& a_entry) { return a_entry.group != 2 || a_entry.landing == 1; });
 	const bool bodies = std::ranges::all_of(MaterialTable::kEntries, [](const MaterialTable::Entry& a_entry) { return (a_entry.landing == 5) == (a_entry.editorID.starts_with("MaterialActor") || a_entry.editorID == "Material_Actor"); });
@@ -112,7 +112,7 @@ static void TestSettling()
 		Steps s;
 		s.Feed(Kind::kWood, 60);
 		bool settled = false;
-		for (int i = 0; i < 300; ++i) {  // a door's threshold, as Oldfield's log has it
+		for (int i = 0; i < 300; ++i) {  // a door's threshold, as a log from the game has it
 			settled |= s.Feed(i % 2 == 0 ? Kind::kMetal : Kind::kStone, 2 + i % 3) >= 0;
 		}
 		Check(!settled && s.settler.Settled() == Kind::kWood, "a threshold that flips every few hundredths of a second for nine seconds: nothing");
@@ -327,7 +327,7 @@ static void TestGlobals()
 		Log            log;
 		Globals::Shelf shelf;
 		Memory::Reader reader;
-		Check(find(s, shelf, log).empty() && shelf.Has(Which::kGround) && shelf.HasFalls() && log.Has("all six of ours are there, as DMT_GroundUnderfoot1"), "\"" + log.Last("globals: ") + "\"");
+		Check(find(s, shelf, log).empty() && shelf.Has(Which::kGround) && shelf.HasFalls() && log.Has("the ground's six are there, as DMT_GroundUnderfoot1"), "\"" + log.Last("globals: ") + "\"");
 		Check(shelf.Get(reader, s.game.Image(), Which::kFallFloor) == 140.0F && shelf.Get(reader, s.game.Image(), Which::kFallSerial) == 41.0F && shelf.Put(reader, s.game.Image(), Which::kFallUnits, 210.5F) && s.Value("_FallUnits") == 210.5F, "each is where its name says, read and written");
 		Game::Put(s.ours.at("DMT_GroundUnderfoot1_FallFloorUnits") + Globals::At::kValue, std::numeric_limits<float>::quiet_NaN());
 		Check(!shelf.Get(reader, s.game.Image(), Which::kFallFloor), "one that holds no number is none");
@@ -349,7 +349,7 @@ static void TestGlobals()
 		Log            log;
 		Globals::Shelf shelf;
 		Memory::Reader reader;
-		Check(find(s, shelf, log).empty() && log.Has("all six of ours are there, as SITG_GroundUnderfoot") && shelf.Put(reader, s.game.Image(), Which::kGround, 3.0F) && s.Value("", "sitg_groundUNDERFOOT") == 3.0F && s.Value() == 9.0F, "the mod's own names go before the tests', however they're written: \"" + log.Last("globals: ") + "\"");
+		Check(find(s, shelf, log).empty() && log.Has("the ground's six are there, as SITG_GroundUnderfoot") && shelf.Put(reader, s.game.Image(), Which::kGround, 3.0F) && s.Value("", "sitg_groundUNDERFOOT") == 3.0F && s.Value() == 9.0F, "the mod's own names go before the tests', however they're written: \"" + log.Last("globals: ") + "\"");
 	}
 	{
 		Scene          s(false);
@@ -374,7 +374,7 @@ static void TestGlobals()
 		static_cast<void>(shelf.Put(reader, s.game.Image(), Which::kFallSeen, 3.5F));
 		const auto line = log.Last("globals: ");
 		const auto written = std::ranges::count_if(s.globals, [](Address a_at) { return Game::Get<float>(a_at + Globals::At::kValue) == 3.5F; });
-		Check(found && !shelf.HasFalls() == a_ground && shelf.Has(Which::kGround) == a_ground && line.contains(a_says) && !line.contains("not there") && written == 1 && s.Value(a_ground ? "" : "_FallSeen", "SITG_GroundUnderfoot") == 3.5F, a_what + ": \"" + line + "\"");
+		Check(found && !shelf.HasFalls() == a_ground && shelf.Has(Which::kGround) == a_ground && line.contains(a_says) && line.contains("not there: SITG_FootwearKind, SITG_FootwearThingHigh, SITG_FootwearThingLow, SITG_FootwearThingSlot, SITG_FootwearMark; ") && written == 1 && s.Value(a_ground ? "" : "_FallSeen", "SITG_GroundUnderfoot") == 3.5F, a_what + ": \"" + line + "\"");
 	};
 	for (const int more : { 1, 2 }) {
 		alone(std::format("the ground's is there {} times: which one is ours, nobody knows, so none is written", more + 1), [&](Scene& s) { const auto was = s.ours.at("SITG_GroundUnderfoot"); for (int i = 0; i < more; ++i) { s.Global("SITG_GroundUnderfoot", 0xFE001B00U + static_cast<std::uint32_t>(i), 8.0F); } s.ours["SITG_GroundUnderfoot"] = was; }, "; SITG_GroundUnderfoot is there more than once, so it's left alone; DMT_GroundUnderfoot1 is there too, and is left alone. The ground goes unwritten", false);
@@ -973,7 +973,7 @@ static void TestLandings()
 		Check(serial(p) == 346.0F && units(p) == 0.0F && p.Ground() == -1.0F, "a plugin that stops takes back what's on offer");
 	}
 	{
-		// The Proctor's: a landing is offered and withdrawn, and then he saves. A script that the save caught as
+		// A landing is offered and withdrawn, and then the player saves. A script that the save caught as
 		// it took that one still has its number.
 		Play p;
 		p.Pass(40);
@@ -1135,7 +1135,7 @@ static void TestLandings()
 	moved("or over there by way of nowhere", false, [](Play& p) { p.s.Enter(0); p.Pass(3); p.s.Enter(p.s.Cell(0)); });
 	moved("or six hundred units to the side in one pass", false, [](Play& p) { p.s.Aside(600); });
 	{
-		// The Proctor's again: put 600 units lower in the air, as the console can, and in the same place.
+		// Put 600 units lower in the air, as the console can, and in the same place.
 		for (const double by : { -600.0, 600.0 }) {
 			Play p;
 			p.Pass(40);
@@ -1515,7 +1515,330 @@ static int Replay(const std::string& a_path)
 	return 0;
 }
 
+#include "lists_test.h"
+
+// --- What she has on her feet.
+
+static void TestKinds()
+{
+	std::printf("TEST 13. What a thing is, by a list's word and by its own name\n");
+	using Fk = Feet::Kind;
+	const std::map<std::string, Fk> words{ { "bare", Fk::kBare }, { "none", Fk::kBare }, { "socks", Fk::kSocks }, { "sock", Fk::kSocks }, { "thin socks", Fk::kThinSocks }, { "thick sock", Fk::kThickSocks }, { "tape", Fk::kTape }, { "footwraps", Fk::kFootwraps }, { "sole cover", Fk::kSoleCovers },
+		{ "shoes", Fk::kShoes }, { "shoe", Fk::kShoes }, { "sandals", Fk::kSandals }, { "flip-flops", Fk::kFlipFlops }, { "flip flop", Fk::kFlipFlops }, { "sneakers", Fk::kSneakers }, { "flats", Fk::kFlats }, { "soft soles", Fk::kSoftSoles }, { "moccasins", Fk::kSoftSoles }, { "slipper", Fk::kSoftSoles },
+		{ "heels", Fk::kHeels }, { "wedge", Fk::kWedges }, { "boots", Fk::kBoots }, { "skates", Fk::kSkates } };
+	bool all = true;
+	for (const auto& [word, kind] : words) {
+		all &= Kinds::ByWord(word) == kind;
+	}
+	Check(all && !Kinds::ByWord("loafers") && !Kinds::ByWord("") && !Kinds::ByWord("bares") && !Kinds::ByWord("shoess"), std::format("{} words of a list, one or many; and what isn't one of them is nothing", words.size()));
+	const std::map<Fk, int> numbers{ { Fk::kNotYet, -2 }, { Fk::kNone, -1 }, { Fk::kBare, 0 }, { Fk::kSocks, 100 }, { Fk::kThinSocks, 101 }, { Fk::kThickSocks, 102 }, { Fk::kTape, 200 }, { Fk::kFootwraps, 201 }, { Fk::kSoleCovers, 202 }, { Fk::kShoes, 300 }, { Fk::kSandals, 301 }, { Fk::kFlipFlops, 302 },
+		{ Fk::kSneakers, 303 }, { Fk::kFlats, 304 }, { Fk::kSoftSoles, 305 }, { Fk::kHeels, 306 }, { Fk::kWedges, 307 }, { Fk::kBoots, 308 }, { Fk::kSkates, 309 }, { Fk::kUnknown, 900 } };
+	const std::map<Fk, std::string_view> names{ { Fk::kFlipFlops, "flip-flops" }, { Fk::kSoftSoles, "soft soles" }, { Fk::kFootwraps, "footwraps" }, { Fk::kBare, "nothing on her feet" }, { Fk::kUnknown, "something unknown" } };
+	Check(std::ranges::all_of(names, [](const auto& a_one) { return Kinds::NameOf(a_one.first) == a_one.second; }), "each has a name for the log");
+	Check(std::ranges::all_of(numbers, [](const auto& a_one) { return Kinds::Number(a_one.first) == a_one.second && Kinds::NameOf(a_one.first) != "a number that's none"; }) && Kinds::IsShoes(Fk::kShoes) && Kinds::IsShoes(Fk::kSkates) && !Kinds::IsShoes(Fk::kSoleCovers) && !Kinds::IsShoes(Fk::kUnknown), "the numbers are the design's, and can't change");
+	struct Row { std::initializer_list<int> slots; std::string_view name, model; Fk kind; };
+	const std::string_view someones = R"(Armor\Someone\boots_f.nif)";
+	for (const auto& row : std::initializer_list<Row>{
+			 { { 54 }, "Converse Shoes (Slot 54)", "", Fk::kShoes }, { { 57 }, "Combat Boots", R"(Armor\Someone\bootsF.nif)", Fk::kShoes }, { { 55 }, "Aria", R"(Clothes\Aria\AriaHighHeels_1.nif)", Fk::kShoes }, { { 55 }, "Aria", R"(Clothes\Aria\ariacombatboots_f.nif)", Fk::kShoes },
+			 { { 58 }, "Flip-Flops, Teal", "", Fk::kShoes }, { { 54 }, "Survivalist Backpack", R"(Props\Backpacks\bp01.nif)", Fk::kBare }, { { 54 }, "Bandolier", "", Fk::kBare }, { { 55 }, "Hip Holster (Right)", "", Fk::kBare }, { { 58 }, "Slung Hunting Rifle", "", Fk::kBare },
+			 { { 44 }, "Marine Armor Left Leg", "", Fk::kBare }, { { 54 }, "Wagon Wheel", "", Fk::kUnknown }, { { 54 }, "Socket Set", "", Fk::kUnknown }, { { 54 }, "Reboots", "", Fk::kUnknown }, { { 54 }, "Boot Knife", "", Fk::kBare }, { { 58 }, "Slung Pump Shotgun", "", Fk::kBare },
+			 { { 54 }, "Boots and Backpack", "", Fk::kUnknown }, { { 54 }, "Leg Straps", someones, Fk::kUnknown }, { { 54 }, "Leather Belt", someones, Fk::kUnknown }, { { 55 }, "Aria", R"(Clothes\Shoes\aria_f.nif)", Fk::kShoes }, { { 55 }, "Aria", "Clothes/Bags/aria_f.nif", Fk::kBare },
+			 { { 55 }, "Aria Bag", R"(Clothes\Shoes\aria_f.nif)", Fk::kBare }, { { 57 }, "Sleeping Bag, Rolled", "", Fk::kBare }, { { 56 }, "Wool Socks", "", Fk::kSocks }, { { 56 }, "Sandals with Socks", "", Fk::kShoes }, { { 57 }, "VTX-07", R"(VTX\vtx07_F.nif)", Fk::kUnknown },
+			 { { 33 }, "Vault 111 Jumpsuit", "", Fk::kShoes }, { { 33, 39 }, "Summer Dress (Barefoot)", "", Fk::kBare }, { { 46 }, "Bowler Hat", "", Fk::kBare }, { { 46 }, "Something Else", "", Fk::kBare }, { { 36 }, "Red Sneakers", "", Fk::kShoes }, { { 36 }, "Boots and Vest", "", Fk::kBare },
+			 { { 58 }, "Glow Nails, Green", "", Fk::kBare }, { { 58 }, "Glowing Toenails", "", Fk::kBare }, { { 57 }, "Gold Anklet", "", Fk::kBare }, { { 57 }, "Toe Rings", "", Fk::kBare }, { { 57 }, "Ankle Chain", "", Fk::kBare }, { { 57 }, "Foot Jewelry", "", Fk::kBare }, { { 57 }, "Pedicure", "", Fk::kBare },
+			 { { 54 }, "Lederstiefel", "", Fk::kUnknown }, { { 54 }, "HDBoots2", "", Fk::kShoes }, { { 54 }, "HDBoot", "", Fk::kShoes }, { { 54 }, "Barefoot Boots", "", Fk::kUnknown }, { { 54 }, "", "", Fk::kUnknown }, { { 61 }, "Heeled Thing", "", Fk::kUnknown }, { { 54 }, "Glasses Case", "", Fk::kBare } }) {
+		std::uint32_t slots = 0;
+		for (const int slot : row.slots) {
+			slots |= Kinds::Slot(static_cast<std::uint32_t>(slot));
+		}
+		const auto guess = Kinds::ByName(false, slots, row.name, row.model);
+		Check(guess.kind == row.kind && !guess.why.empty(), std::format("\"{}\"{}: {}, {}", row.name, row.model.empty() ? "" : std::format(" {}", row.model), Kinds::NameOf(guess.kind), guess.why));
+	}
+	bool each = true;
+	for (std::uint32_t slot = 30; slot <= 61; ++slot) {
+		const bool may = slot == 39 || slot == 40 || slot == 44 || slot == 45 || (slot >= 54 && slot <= 59) || slot == 61;
+		each &= slot == 33 || (Kinds::ByName(false, Kinds::Slot(slot), "Lederstiefel", "").kind == Fk::kUnknown) == may;
+	}
+	Check(each, "a thing that no word tells of is unknown on the legs, 54 to 59 and 61, and nothing to do with her feet anywhere else");
+	Check(Kinds::ByName(true, Kinds::Slot(44), "Something Riveted", "").kind == Fk::kBare && Kinds::ByName(true, Kinds::kBody, "Vault Suit", "").kind == Fk::kShoes, "the game's own things: nothing on her feet off the body's slot, and an outfit has its shoes");
+}
+
+// Her clothes are only looked at on the game's main thread.
+struct Dressed : Play
+{
+	void Pass(int a_many = 1, std::uint32_t a_thread = 1) { Play::Pass(a_many, a_thread); }
+};
+
+static void TestFeet()
+{
+	std::printf("TEST 14. What she has on, from the game's memory to the global\n");
+	constexpr std::uint32_t kBareWord = 0x0B000800, kSockWord = 0x0B000801, kThird = 0x0B000802;
+	const auto line = [](std::string a_kind, std::string a_from, std::size_t a_at, bool a_keyword = false) { return Lists::Height{ std::nullopt, "somewhere else", a_kind == "bare" || a_kind == "none", a_keyword, 0, a_at, a_kind, std::move(a_from) }; };
+	const auto shows = [](Dressed& a_play, float a_number, const std::string& a_what) {
+		a_play.Pass(40);
+		Check(a_play.stopped.empty() && a_play.s.Feet() == a_number, std::format("{}: {:g}; \"{}\"", a_what, a_play.s.Feet(), a_play.log.Last("worn: ")));
+	};
+	{
+		Dressed p;
+		p.s.Wardrobe();
+		p.r.Learn(p.s.handler);
+		Lists::Heights lines{ { kBareWord, line("bare", "Barefoot.txt, line 1", 1, true) }, { kSockWord, line("thin socks", "Socks.txt, line 1", 2, true) }, { 0x0B000910, line("tape", "Tape.txt, line 1", 3) }, { 0xFE042805, line("wedges", "Wedges.txt, line 4: Toy-Block Wedge", 4) }, { 0xFE042806, line("loafers", "Wedges.txt, line 5", 5) } };
+		p.r.Give(lines, { 0x00, 0x03 });
+		Check(p.s.Feet() == -2.0F, "the game's data has loaded, and nothing is known yet: -2");
+		shows(p, 0, "her skin alone");
+		const auto converse = p.s.Armor(0x1C000801, "Converse Shoes (Slot 54)"), backpack = p.s.Armor(0x1D000801, "Survivalist Backpack"), wedges = p.s.Armor(0xFE042805, "Toy-Block Wedge, Crossed"), loafers = p.s.Armor(0xFE042806, "Aria"), socks = p.s.Armor(0x0B000901, "Bobby", { kSockWord }), tape = p.s.Armor(0x0B000910, "Tape"), suit = p.s.Armor(0x0001942D, "Vault 111 Jumpsuit"), dress = p.s.Armor(0x0B000940, "Agatha's Dress", { 0x000A0000, kBareWord }), thing = p.s.Armor(0x1E000801, "VTX-07"), leg = p.s.Armor(0x0301F000, "Riveted Boot");
+		// The design's looks, one after the other.
+		p.s.Wear({ 54 }, converse);
+		shows(p, 300, "a pair on no list, by its name");
+		p.s.Wear({ 54 }, backpack);
+		shows(p, 0, "a backpack on the very same slot");
+		p.s.Wear({ 57 }, converse);
+		shows(p, 300, "and the pair on another");
+		p.s.Off({ 54, 57 });
+		p.s.Wear({ 33, 39 }, dress);
+		shows(p, 0, "a dress that says by a listed keyword that it has no shoes");
+		p.s.Wear({ 33, 39 }, dress, p.s.Copy({ 0x000A0000 }));
+		shows(p, 300, "switched to Shod at the workbench: this copy has lost the keyword");
+		Check(p.log.Last("worn: ").contains("0B000940 \"Agatha's Dress\" on 33 39: 300, shoes: this copy has lost the keyword 0B000800, by Barefoot.txt, line 1"), "        \"" + p.log.Last("worn: ") + "\"");
+		p.s.Wear({ 33, 39 }, dress, p.s.Copy({ 0x000A0000, kBareWord }));
+		shows(p, 0, "and back");
+		// The outfit of his log, 26 December, 12:19 a.m.: two slots of its own, and its parts on six more.
+		const auto part = p.s.Part(0xFE01F833);
+		p.s.Wear({ 34 }, dress, p.s.Copy({ 0x000A0000, kBareWord }));
+		p.s.Wear({ 37, 38, 39, 40, 44, 45 }, part);
+		shows(p, 0, "an outfit whose parts lie on her legs' slots, too");
+		Check(!p.log.Has("FE01F833") && !p.log.Has("25000835"), "        and neither they nor her skin's own parts are things that she wears");
+		p.s.Off({ 37, 38, 39, 40, 44, 45 });
+		p.s.Wear({ 34 }, p.s.skin);
+		p.s.Wear({ 56 }, socks);
+		shows(p, 101, "socks");
+		p.s.Wear({ 57 }, tape);
+		shows(p, 200, "tape over them");
+		p.s.Wear({ 33, 39 }, suit);
+		shows(p, 300, "a jumpsuit of the game's over the tape");
+		p.s.Wear({ 54 }, wedges);
+		shows(p, 307, "wedges over that: a pair of its own comes before the shoes that are drawn on");
+		p.s.Wear({ 54 }, loafers);
+		shows(p, 300, "a pair whose kind in the list is a word that this build doesn't know");
+		p.s.Off({ 54 });
+		p.s.Wear({ 33, 39 }, dress);
+		p.s.Wear({ 55 }, thing);
+		shows(p, 900, "a thing that nobody can place, over socks and tape");
+		p.s.Wear({ 54 }, wedges);
+		shows(p, 307, "and with wedges as well: shoes come first");
+		p.s.Off({ 54, 55, 56, 57 });
+		p.s.Wear({ 44 }, leg);
+		shows(p, 0, "one of the game's own things on her leg, whatever it's called");
+		p.s.Off({ 44 });
+		p.s.Wear({ 55 }, thing, 0, p.s.Model(R"(Data\Meshes\Clothes\A folder with a long name, and another\And one more, so that it's past sixty-three\VTX\HighHeels.nif)"));
+		shows(p, 300, "a thing that only its model's path tells of");
+		p.s.Off({ 55 });
+		Game::Put(p.s.race + Guard::At::kFormID, 0x0001D31EU);
+		shows(p, 300, "in power armor, by the race that the game lends her");
+		Game::Put(p.s.race + Guard::At::kFormID, 0x00013746U);
+		shows(p, 0, "and out of it");
+		p.s.Wear({ 41 }, p.s.Armor(0x00154ABC, "T-60 Torso", { 0x0004D8A1 }));
+		shows(p, 300, "a piece of it, by its keyword");
+		p.s.Off({ 41 });
+		// A swap, one pair off and the next on.
+		p.s.Wear({ 54 }, converse);
+		p.Pass(40);
+		p.s.Off({ 54 });
+		bool never = true;
+		for (int i = 0; i < 12; ++i) {  // under a quarter of a second
+			p.Pass();
+			never &= p.s.Feet() == 300.0F;
+		}
+		p.s.Wear({ 54 }, wedges);
+		for (int i = 0; i < 12; ++i) {
+			p.Pass();
+			never &= p.s.Feet() == 300.0F;
+		}
+		p.Pass(30);
+		Check(never && p.s.Feet() == 307.0F, "a swap never reads as bare feet");
+		// A line for the item comes before one for its keyword, and of two keywords' lines the later counts.
+		const auto two = p.s.Armor(0x0B000950, "Thing", { kSockWord, kThird }), other = p.s.Armor(0x0B000951, "Thing", { kThird, kSockWord });
+		lines[kThird] = line("boots", "Later.txt, line 9", 9, true);
+		p.r.Give(lines, { 0x00, 0x03 });
+		p.s.Wear({ 54 }, two);
+		shows(p, 308, "two listed keywords on one thing: the later line counts");
+		p.s.Wear({ 54 }, other);
+		shows(p, 308, "        whichever comes first on it");
+		lines[0x0B000951] = line("none", "Mine.txt, line 1", 10);
+		p.r.Give(lines, { 0x00, 0x03 });
+		shows(p, 0, "its own line, read once more, comes before both");
+		lines[0x0B000951] = Lists::Height{ 1.0F, "Heights.txt, line 1" };
+		p.r.Give(lines, { 0x00, 0x03 });
+		shows(p, 308, "but not if it only gives a height");
+		p.s.Wear({ 54 }, thing, p.s.Copy({ kThird }));
+		shows(p, 308, "a copy that has got a listed keyword at the workbench");
+		p.s.Wear({ 54 }, two, p.s.Copy({}));
+		shows(p, 900, "a pair that has lost its own: nobody can place it, by its name");
+		// What the looks above couldn't tell apart, each with nothing else on that would say the same.
+		p.s.Wear({ 54 }, loafers);
+		shows(p, 300, "the pair with the unknown word, over a dress without shoes: shoes, and never bare feet");
+		const auto marked = p.s.Armor(0x0B000952, "Thing"), summer = p.s.Armor(0x0B000953, "Summer Dress (Barefoot)", { kBareWord });
+		lines[0x0B000952] = line("none", "Mine.txt, line 2", 11);
+		p.r.Give(lines, { 0x00, 0x03 });
+		p.s.Wear({ 54 }, marked);
+		shows(p, 0, "a thing that its own line calls bare");
+		p.s.Wear({ 54 }, marked, p.s.Copy({ kThird }));
+		shows(p, 308, "what a copy of it has got at the workbench comes before that line");
+		p.s.Off({ 54 });
+		p.s.Wear({ 33, 39 }, summer);
+		shows(p, 0, "an outfit whose name says barefoot, and whose keyword does");
+		p.s.Wear({ 33, 39 }, summer, p.s.Copy({}));
+		shows(p, 300, "and the copy that has lost it at the workbench has its shoes, whatever its name says");
+	}
+	{
+		// The copy's data, wrong or in the same place anew.
+		Dressed p;
+		p.s.Wardrobe();
+		p.r.Learn(p.s.handler);
+		p.r.Give({ { kBareWord, line("bare", "Barefoot.txt, line 1", 1, true) } }, {});
+		const auto dress = p.s.Armor(0x0B000940, "Dress", { kBareWord });
+		const auto here = p.s.Copy({ kBareWord }), form = Game::Get<Address>(here + Worn::At::kCopyKeywords);
+		p.s.Wear({ 33 }, dress, here);
+		shows(p, 0, "a copy with the keyword");
+		Game::Put(form + Worn::At::kKeywords + 8, 0U);
+		p.Pass(120);
+		Check(p.s.Feet() == 300.0F && p.stopped.empty(), "it loses it in the very same place: seen within a second, and settled a moment later");
+		double longest = 0.0;
+		for (int i = 0; i < 6; ++i) {
+			const float then = i % 2 == 0 ? 0.0F : 300.0F;
+			Game::Put(form + Worn::At::kKeywords + 8, i % 2 == 0 ? 1U : 0U);
+			int passes = 0;
+			for (; p.s.Feet() != then && passes < 200; ++passes) {
+				p.Pass();
+			}
+			longest = std::max(longest, passes / 100.0);
+			p.Pass(7);
+		}
+		Check(p.stopped.empty() && longest > 0.5 && longest < 1.5, std::format("such a change is looked for once a second, and not in every pass: {:.2f} seconds at the longest, a quarter of one to settle among them", longest));
+		const auto odd = p.s.Copy({}), wrong = p.s.Copy({}), none = p.s.Copy({}), back = p.s.Copy({});
+		Game::Put(odd, p.s.game.Class({ "InstanceData@TESObjectWEAP", "TBO_InstanceData" }));
+		const auto strange = p.s.game.Take(0x40);
+		Game::Put(strange, p.s.game.Class({ "BGSSkinForm", "BaseFormComponent" }));
+		Game::Put(strange + Worn::At::kKeywords, Address{ 0x7FF123450000 });
+		Game::Put(strange + Worn::At::kKeywords + 8, 5U);
+		Game::Put(wrong + Worn::At::kCopyKeywords, strange);
+		Game::Put(none + Worn::At::kCopyKeywords, Address{ 0 });
+		Game::Put(back + Worn::At::kCopyKeywords, dress + Worn::At::kArmorKeywords - Worn::At::kKeywords);
+		Game::Put(dress + Worn::At::kArmorKeywords - Worn::At::kKeywords, p.s.game.Class(Game::PartsOf("TESObjectARMO"), true, 0x208));
+		for (const auto& [copy, what, says] : { std::tuple{ odd, "a weapon's data", "; a \"InstanceData@TESObjectWEAP\" for this copy" }, std::tuple{ wrong, "something else where its keywords should be, with a pointer to nowhere in it", "; a \"BGSSkinForm\" where this copy's keywords should be" }, std::tuple{ none, "none at all", "" }, std::tuple{ back, "the way back into the record", "" } }) {
+			p.s.Wear({ 33 }, dress, copy);
+			p.Pass(100);
+			const auto said = p.log.Last("worn: ");
+			Check(p.stopped.empty() && p.s.Feet() == 0.0F && (says[0] == '\0' ? !said.contains("; a \"") : said.ends_with(says)), std::format("{}: the record's keywords count; \"{}\"", what, said));
+		}
+	}
+	{
+		// Who may be read, and when.
+		Dressed p;
+		p.s.Wardrobe();
+		p.r.Learn(p.s.handler);
+		const auto boots = p.s.Armor(0x1C000801, "Boots");
+		p.s.Wear({ 54 }, boots);
+		p.Pass(5);
+		const bool early = p.s.Feet() == -2.0F;
+		p.Pass(40);
+		Check(early && p.s.Feet() == 300.0F, "after a load it's -2 until something has held for a quarter of a second");
+		p.r.Restart();
+		Check(p.s.Feet() == -2.0F, "and again after the next");
+		p.Pass(40);
+		Game::Put(p.s.player + Worn::At::kBiped, Address{ 0 });
+		p.Pass(60);
+		Check(p.stopped.empty() && p.s.Feet() == 300.0F, "no table of her clothes for a second: what had settled stands");
+		Game::Put(p.s.player + Worn::At::kBiped, p.s.game.Take(0x10 + Worn::kSlotCount * Worn::At::kSlotSize));
+		p.Pass(60);
+		Check(p.stopped.empty() && p.s.Feet() == 300.0F, "nor does an empty one, without even her skin, mean bare feet");
+		p.r.Restart();
+		p.Pass(60);
+		Check(p.stopped.empty() && p.s.Feet() == -2.0F, "and if nothing had, it stays at -2");
+		Game::Put(p.s.player + Worn::At::kBiped, p.s.table);
+		p.Pass(40);
+		const auto child = p.s.Race(0x00012345, 0x0C02A15F, {});
+		Game::Put(p.s.player + Guard::At::kRace, child);
+		Game::Put(p.s.player + Worn::At::kBiped, Address{ 0x7FF123450000 });  // reading it would stop the plugin
+		p.Pass(3);
+		const bool none = p.s.Feet() == -1.0F;
+		p.Pass(100);
+		Check(none && p.s.Feet() == -1.0F && p.stopped.empty() && p.log.Has("footwear: no reading, since she may not be read"), "a child: -1 at once, and nothing of what she has on is read");
+		Game::Put(p.s.player + Guard::At::kRace, p.s.race);
+		Game::Put(p.s.player + Worn::At::kBiped, p.s.table);
+		p.Pass(40);
+		Check(p.s.Feet() == 300.0F, "a grown woman again: read again");
+		p.Pass(40, 2);
+		Game::Put(p.s.player + Worn::At::kBiped, Address{ 0x7FF123450000 });
+		p.Pass(40, 2);
+		Check(p.stopped.empty() && p.s.Feet() == 300.0F, "a pass on another thread than the game's main one doesn't look at her clothes");
+		p.Pass(10);
+		Check(p.stopped.empty() && p.s.Feet() == -1.0F && p.log.Last("footwear: ").contains("0xC0000005"), "a table that can't be read: -1 for the rest of the session, \"" + p.log.Last("footwear: ") + "\"");
+		Game::Put(p.s.player + Worn::At::kBiped, p.s.table);
+		p.s.Stand("MaterialGrass");
+		p.Pass(60);
+		const bool ground = p.Ground() == 0.0F && p.s.Feet() == -1.0F;
+		p.r.Restart();
+		const bool after = p.s.Feet() == -1.0F;
+		p.Pass(60);
+		Check(ground && after && p.stopped.empty() && p.s.Feet() == -1.0F && p.Ground() == 0.0F && p.log.Count("for the rest of the session") == 1, "the ground goes on without it, and a load doesn't bring it back");
+	}
+	{
+		// A plugin that stops, and each pointer of a thing that she wears led nowhere, once.
+		const auto broken = [&](const std::string& a_what, const std::function<void(Dressed&, Address, Address, Address)>& a_break) {
+			Dressed p;
+			p.s.Wardrobe();
+			p.r.Learn(p.s.handler);
+			p.r.Give({ { kBareWord, line("bare", "Barefoot.txt, line 1", 1, true) } }, {});
+			const auto dress = p.s.Armor(0x0B000940, "Dress", { kBareWord, 0x000A0000 }), copy = p.s.Copy({ kBareWord }), model = p.s.Model("Clothes\\Dress.nif");
+			p.s.Wear({ 33 }, dress, copy, model);
+			a_break(p, dress, copy, model);
+			p.Pass(60);
+			Check(p.stopped.empty() && p.s.Feet() == -1.0F && p.Ground() == 1.0F && p.log.Has("no reading for the rest of the session"), a_what + ": \"" + p.log.Last("footwear: ") + "\"");
+		};
+		const Address nowhere = 0x7FF123450000;
+		broken("a thing that lies nowhere", [&](Dressed& p, Address, Address, Address) { p.s.Wear({ 33 }, nowhere); });
+		broken("its name", [&](Dressed&, Address a_dress, Address, Address) { Game::Put(a_dress + Worn::At::kName, nowhere); });
+		broken("its keywords", [&](Dressed&, Address a_dress, Address, Address) { Game::Put(a_dress + Worn::At::kArmorKeywords, nowhere); });
+		broken("one of them", [&](Dressed&, Address a_dress, Address, Address) { Game::Put(Game::Get<Address>(a_dress + Worn::At::kArmorKeywords), nowhere); });
+		broken("what the game keeps for this copy", [&](Dressed& p, Address a_dress, Address, Address a_model) { p.s.Wear({ 33 }, a_dress, nowhere, a_model); });
+		broken("its form of keywords", [&](Dressed&, Address, Address a_copy, Address) { Game::Put(a_copy + Worn::At::kCopyKeywords, nowhere); });
+		broken("the list in there", [&](Dressed&, Address, Address a_copy, Address) { Game::Put(Game::Get<Address>(a_copy + Worn::At::kCopyKeywords) + Worn::At::kKeywords, nowhere); });
+		broken("its model", [&](Dressed& p, Address a_dress, Address a_copy, Address) { p.s.Wear({ 33 }, a_dress, a_copy, nowhere); });
+		broken("the model's path", [&](Dressed&, Address, Address, Address a_model) { Game::Put(a_model + Worn::At::kModelPath, nowhere); });
+		// Numbers that can't be: passed over, and nothing is read by them.
+		Dressed p;
+		p.s.Wardrobe();
+		p.r.Learn(p.s.handler);
+		p.r.Give({ { kBareWord, line("bare", "Barefoot.txt, line 1", 1, true) } }, {});
+		const auto dress = p.s.Armor(0x0B000940, "Barefoot Dress", { kBareWord });
+		Game::Put(dress + Worn::At::kArmorKeywords + 8, 100000U);
+		p.s.Wear({ 33 }, dress);
+		shows(p, 0, "a hundred thousand keywords are none, and its name says it");
+		p.r.Quiet();
+		Check(p.s.Feet() == -1.0F, "and a plugin that has stopped says -1");
+	}
+	{
+		Dressed p;
+		p.s.Wardrobe("");
+		p.r.Learn(p.s.handler);
+		Game::Put(p.s.player + Worn::At::kBiped, Address{ 0x7FF123450000 });
+		p.Pass(100);
+		Check(p.stopped.empty() && !p.r.ReadsFeet() && p.log.Has("What she has on isn't read") && !p.log.Has("footwear: ") && !p.log.Has("worn: ") && p.Ground() == 1.0F, "without a global for it, nothing of her clothes is read, and the ground goes on");
+		Dressed q;
+		q.s.Wardrobe();
+		q.r.Learn(q.s.handler);
+		q.Pass(40);
+		const auto asks = [&](const std::function<void()>& a_do) { const auto before = g_asked.load(); a_do(); return g_asked.load() - before; };
+		q.s.Wear({ 33 }, q.s.Armor(0x0B000940, "Dress", { kBareWord }), q.s.Copy({ 0x000A0000, 0x000A0001 }));
+		q.Pass(100);
+		const auto many = asks([&] { q.Pass(1000); });
+		Check(q.stopped.empty() && many == 0, std::format("a thousand passes with a copy on: the heap is asked for nothing ({} times)", many));
+	}
+}
+
 #include "main_cut.h"
+#include "marks_test.h"
 #include "dll.h"
 
 int main(int a_count, char** a_words)
@@ -1525,11 +1848,20 @@ int main(int a_count, char** a_words)
 	if (only == "replay" && a_count > 2) {
 		return Replay(a_words[2]);
 	}
+	if (only == "names" && a_count > 2) {  // for names/compare_names.py: what each line's thing is, by its words alone
+		std::ifstream names(a_words[2]);
+		for (std::string line; std::getline(names, line);) {
+			const auto one = line.find('|'), two = line.find('|', one + 1), three = line.find('|', two + 1);
+			const auto slots = static_cast<std::uint32_t>(std::stoul(line.substr(one + 1)));
+			std::printf("%d\n", Kinds::Number(Kinds::ByName(line[0] == '1', slots, line.substr(two + 1, three - two - 1), line.substr(three + 1)).kind));
+		}
+		return 0;
+	}
 	if (only == "dll") {
 		static_cast<void>(TestDll());
 	} else {
 		int number = 0;
-		for (const auto test : { TestTable, TestSettling, TestFalls, TestRecords, TestGlobals, TestGround, TestLandings, TestLoading, TestSession, TestThreads, TestGoneWrong, TestThrift }) {
+		for (const auto test : { TestTable, TestSettling, TestFalls, TestRecords, TestGlobals, TestGround, TestLandings, TestLoading, TestSession, TestThreads, TestGoneWrong, TestThrift, TestKinds, TestFeet, TestFootwear, TestLines, TestLists, TestOrder, TestMarks, TestHisList }) {
 			if (++number; only.empty() || only == std::to_string(number)) {
 				test();
 			}

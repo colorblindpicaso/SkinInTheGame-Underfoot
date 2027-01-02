@@ -4,6 +4,7 @@
 // Every object is laid out at the game's own offsets, and the player in it is a grown woman of the
 // game's own human race, who stands on whatever a test puts under her.
 #include "MaterialTable.h"
+#include "Order.h"
 #include "Underfoot.h"
 
 #include <map>
@@ -123,6 +124,8 @@ struct Game
 		std::vector<Part> parts{ a_class, "TESForm", "BaseFormComponent" };
 		if (a_class == "TESRace") {
 			parts.insert(parts.end(), { { "BGSSkinForm", 0x58 }, { "BGSKeywordForm", 0x78 } });
+		} else if (a_class == "TESObjectARMO") {
+			parts.insert(parts.end(), { { "TESFullName", 0x68 }, { "BGSKeywordForm", 0x208 } });
 		} else if (a_class == "TESNPC") {
 			parts.insert(parts.end(), { { "TESActorBase", 0 }, { "BGSSkinForm", 0x148 }, { "BGSKeywordForm", 0x158 }, { "TESRaceForm", 0x1B0 } });
 		} else if (a_class == "PlayerCharacter") {
@@ -308,8 +311,67 @@ struct Scene
 		game.Array(forms(Materials::At::kMaterialKind), materials);
 		game.Array(forms(Materials::At::kLayerKind), layers);
 		game.Array(forms(Globals::At::kKind), globals);
+		game.Array(handler + Order::At::kLightFiles, {});
+		game.Array(forms(Order::At::kArmorKind), armors);
+		game.Array(forms(Order::At::kKeywordKind), keywords);
 	}
 	Underfoot::Sources Sources() const { return { game.Image(), playerSlot, 1 }; }
+
+	// Her clothes. Only for the tests that ask for them: without the global for her feet nothing of these is read.
+	Address              table = 0, skin = 0;
+	std::vector<Address> armors, keywords;
+	void Wardrobe(const std::string& a_global = "DMT_FootwearKind1")
+	{
+		table = game.Take(0x10 + Worn::kSlotCount * Worn::At::kSlotSize);
+		skin = Armor(0x00000D64, "");
+		Game::Put(player + Worn::At::kBiped, table);
+		Game::Put(race + Worn::At::kRaceSkin, skin);
+		Wear({ 33, 34 }, skin);
+		Wear({ 35 }, Part(0x25000835));  // her hands, and her feet's own: the skin's parts, as his game lists them
+		Wear({ 52, 53 }, Part(0x25000834));
+		if (!a_global.empty()) {
+			Global(a_global, 0xFE001906, 55.0F);
+		}
+		Fill();
+	}
+	Address Armor(std::uint32_t a_id, const std::string& a_name, std::vector<std::uint32_t> a_keywords = {})
+	{
+		const auto at = game.Form("TESObjectARMO", 0x300, a_id);
+		Game::Put(at + Worn::At::kName, a_name.empty() ? Address{ 0 } : game.Text(a_name, a_name.size() % 2 == 0));
+		game.Keywords(at + Worn::At::kArmorKeywords, std::move(a_keywords));
+		armors.push_back(at);
+		return at;
+	}
+	// An armor addon, which the game lists by its own number where its armor has no slot.
+	Address Part(std::uint32_t a_id) { return game.Form("TESObjectARMA", 0x200, a_id); }
+	// What the game keeps for one copy of an armor, with a form of keywords made for it; and a model to draw.
+	Address Copy(std::vector<std::uint32_t> a_keywords)
+	{
+		const auto at = game.Take(0x58), form = game.Take(0x20);
+		Game::Put(at, game.Class({ "InstanceData@TESObjectARMO", "TBO_InstanceData", "BSIntrusiveRefCounted" }));
+		Game::Put(form, game.Class({ "BGSKeywordForm", "BaseFormComponent" }));
+		game.Keywords(form + Worn::At::kKeywords, std::move(a_keywords));
+		Game::Put(at + Worn::At::kCopyKeywords, form);
+		return at;
+	}
+	Address Model(const std::string& a_path)
+	{
+		const auto at = game.Take(0x40);
+		Game::Put(at, game.Class({ "TESModelTextureSwap", "BGSModelMaterialSwap", "TESModel", "BaseFormComponent" }));
+		Game::Put(at + Worn::At::kModelPath, game.Text(a_path, a_path.size() % 2 == 0));
+		return at;
+	}
+	void Wear(std::initializer_list<int> a_slots, Address a_form, Address a_copy = 0, Address a_model = 0)
+	{
+		for (const int slot : a_slots) {
+			const auto at = table + Worn::At::kSlots + static_cast<std::size_t>(slot - 30) * Worn::At::kSlotSize;
+			Game::Put(at + Worn::At::kSlotForm, a_form);
+			Game::Put(at + Worn::At::kSlotCopy, a_copy);
+			Game::Put(at + Worn::At::kSlotModel, a_model);
+		}
+	}
+	void Off(std::initializer_list<int> a_slots) { Wear(a_slots, 0); }
+	float Feet(const std::string& a_global = "DMT_FootwearKind1") const { return Game::Get<float>(ours.at(a_global) + Globals::At::kValue); }
 
 	float Value(const std::string& a_end = "", const std::string& a_family = "DMT_GroundUnderfoot1") const { return Game::Get<float>(ours.at(a_family + a_end) + Globals::At::kValue); }
 	void  Set(const std::string& a_end, float a_value, const std::string& a_family = "DMT_GroundUnderfoot1") { Game::Put(ours.at(a_family + a_end) + Globals::At::kValue, a_value); }

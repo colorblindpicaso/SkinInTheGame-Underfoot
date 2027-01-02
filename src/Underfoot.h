@@ -7,6 +7,9 @@
 // into one global of the mod's own, whenever that one says something else. When she lands from high
 // enough, it offers the landing to the scripts through a few more, and they decide what comes of it.
 //
+// It says what she has on her feet, too, in a global of its own (Feet.h). That's by the lists that people write, and by
+// what the things themselves say.
+//
 // It reads the player and no one else. Someone she stands on is "a body", and nothing more is read or
 // said of them, whoever it is. Before it reads anything of hers but her race, it asks the child guard
 // about her (Guard.h), and for a child, or any doubt, it does nothing but say "no reading".
@@ -15,9 +18,11 @@
 // made-up one, which is how it was tested. Layout.cpp checks each offset against the library's own
 // headers when the plugin is built.
 
+#include "Feet.h"
 #include "Globals.h"
 #include "Ground.h"
 #include "Guard.h"
+#include "Marks.h"
 #include "Materials.h"
 #include "Memory.h"
 
@@ -27,6 +32,7 @@
 #include <optional>
 #include <string>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace Underfoot
@@ -80,6 +86,9 @@ namespace Underfoot
 		// there's no reading. a_handler is TESDataHandler.
 		void Learn(Address a_handler);
 
+		// The lists of footwear, and which plugins are the game's own (Feet.h).
+		void Give(Lists::Heights a_lines, std::unordered_set<std::uint32_t> a_games) { feet.Give(std::move(a_lines), std::move(a_games)); }
+
 		// After a load or a new game: forgets what it knew of her, says "no reading" until the ground has
 		// settled anew, and takes no landing from before for a new one.
 		void Restart();
@@ -93,8 +102,8 @@ namespace Underfoot
 		}
 
 		// Says "no reading", and takes back a landing that nobody has taken: a script must never act on what's
-		// from before. For a load, and for a plugin that stops.
-		void Quiet();
+		// from before. For a load, and for a plugin that stops. a_feet: what it says of her feet then.
+		void Quiet(Feet::Kind a_feet = Feet::Kind::kNone);
 
 		// For a plugin that has stopped, once the game's data has loaded anew: finds the globals again, so that
 		// it can still say so.
@@ -102,6 +111,15 @@ namespace Underfoot
 
 		// For the tests.
 		[[nodiscard]] Ground::Kind Settled() const noexcept { return settler.Settled(); }
+		[[nodiscard]] Feet::Kind   Wears() const noexcept { return feet.Settled(); }
+
+		// The player's answer from the page, if one came in the last pass. It's given out once, and whoever has it writes it
+		// into the player's own list, or says that it couldn't be (main.cpp).
+		[[nodiscard]] std::optional<Marks::Mark> TakeMark() noexcept { return std::exchange(marked, std::nullopt); }
+		void                                     RefuseMark() { Set(Globals::Which::kMark, Marks::kRefused); }
+
+		// Whether there's a global for what she has on her feet. Without it nothing of her clothes is read.
+		[[nodiscard]] bool ReadsFeet() const noexcept { return shelf.Has(Globals::Which::kFootwear); }
 
 	private:
 		// What a pass reads of her.
@@ -173,6 +191,8 @@ namespace Underfoot
 		void                Meet(const Reading& a_reading, const Under& a_under);
 		void                Land(const Reading& a_reading);
 		void                Write();
+		void                Hear();                       // the page's answer
+		void                Show(const Feet::Stranger* a_thing);  // what the page asks about
 		void                Match(Clock::duration a_ran);
 		void                EndMinute(Clock::time_point a_now);
 		[[nodiscard]] bool        Body(std::uint32_t a_material, std::int32_t a_layer) const;
@@ -190,6 +210,11 @@ namespace Underfoot
 
 		Guard::Asker  asker;
 		Guard::Answer guard;  // at the last pass
+		Address       hers{ 0 };  // the player, if the guard has cleared her in this very pass
+
+		Feet::Runner               feet;
+		Feet::Stranger             shown;   // what the page asks about, as the globals have it. Its ID is 0 if there's nothing
+		std::optional<Marks::Mark> marked;
 
 		Ground::Settler                   settler;
 		Ground::Faller                    faller;

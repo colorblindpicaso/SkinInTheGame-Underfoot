@@ -1,8 +1,7 @@
 #pragma once
 
-// The game's material types and what they are to her feet. Made by a script (make_table4.py): the
-// rows and groups are appendix A of the hub's spec, s_LPNME_Spec_GroundPlugin1_2026-11-27, and the
-// landing classes are section 4.6 of the stage B design, as he ruled them on 11 December 2026.
+// The game's material types and what they are to her feet. Made by a script, from the
+// game's own records: each type has a group, and a class for how it takes a landing.
 // 156 types: the file, the form ID within it, the group, how it takes a landing, and the editor ID.
 // Groups: 0 soft, 1 stone, 2 wood, 3 metal, 4 wet, 5 other.
 // Landings: 0 hard, 1 some give, 2 soft, 3 cushioning, 5 a body.

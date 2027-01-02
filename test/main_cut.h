@@ -3,15 +3,20 @@
 // real threads. cut_main.py cuts it out of main.cpp as it stands; what it asks of the Script Extender
 // and the library is stood in for here, and no more than it asks.
 
+#include "Kinds.h"
+#include "Lists.h"
 #include "LogFile.h"
+#include "Order.h"
 
 #include <malloc.h>
+#include <set>
 #include <thread>
 
 #define F4SEAPI
 
 extern "C" {
 __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId();
+__declspec(dllimport) unsigned long __stdcall GetModuleFileNameW(void*, wchar_t*, unsigned long);
 __declspec(dllimport) void* __stdcall CreateFileW(const wchar_t*, unsigned long, unsigned long, void*, unsigned long, unsigned long, void*);
 __declspec(dllimport) int __stdcall CloseHandle(void*);
 __declspec(dllimport) void __stdcall RaiseException(unsigned long, unsigned long, unsigned long, const std::uintptr_t*);
@@ -56,6 +61,7 @@ namespace Told
 namespace REX::W32
 {
 	inline std::uint32_t GetCurrentThreadId() { return ::GetCurrentThreadId(); }
+	inline std::uint32_t GetModuleFileNameW(void* a_module, wchar_t* a_name, std::uint32_t a_length) { return ::GetModuleFileNameW(a_module, a_name, a_length); }
 }
 namespace REL
 {
@@ -125,6 +131,7 @@ struct Loaded
 	{
 		Game::Put(handlerSlot, s.handler);
 		g_idle = false; g_quiet = false; g_ready = false; g_loading = false; static_cast<void>(LogFile::Open(Told::file, "underfoot"sv, kLogRoom)); g_stackOpen = false;
+		g_order = {}; g_lists.clear(); g_folder.clear(); g_ownList.clear();
 		g_sources = {};
 		g_sources.mainThread = ::GetCurrentThreadId();
 		g_runner.reset();
@@ -292,7 +299,7 @@ static void TestSession()
 	Loaded l;
 	Start();
 	l.Ready();
-	Check(!g_idle && g_ready && Told::Has("materials: 159 numbers") == false && Told::Has("all six of ours are there") && l.s.Value() == -1.0F && l.s.Value("_FallSerial") == 40.0F, "the game's data has loaded: \"" + Told::Last("globals: ") + "\"");
+	Check(!g_idle && g_ready && Told::Has("materials: 159 numbers") == false && Told::Has("the ground's six are there") && l.s.Value() == -1.0F && l.s.Value("_FallSerial") == 40.0F, "the game's data has loaded: \"" + Told::Last("globals: ") + "\"");
 	l.Play(400ms);
 	Check(l.s.Value() == 1.0F, "she stands on concrete: \"" + Told::Last("ground: 1") + "\"");
 	l.Send(M::kPreLoadGame, false);
@@ -480,4 +487,89 @@ static void TestThreads()
 		Check(left && l.s.Value() != 5.0F, "a pass that finds another at work leaves it to it, and the next does its own");
 	}
 	Check(Told::Count("passes come on thread") == 5, std::format("the log names each thread once: {} lines", Told::Count("passes come on thread")));
+}
+
+// Saves a file, as a person does it: never twice in one step of the clock that Windows stamps files by.
+static void WriteFile(const std::filesystem::path& a_path, std::string_view a_text)
+{
+	std::error_code anew;
+	const auto      was = std::filesystem::last_write_time(a_path, anew);
+	std::filesystem::create_directories(a_path.parent_path());
+	for (std::ofstream(a_path, std::ios::binary) << a_text; !anew && std::filesystem::last_write_time(a_path) == was; std::ofstream(a_path, std::ios::binary) << a_text) {
+		std::this_thread::sleep_for(5ms);
+	}
+}
+
+static void TestFootwear()
+{
+	std::printf("TEST 15. The lists of footwear, on a real disk, and a whole session with them\n");
+	const auto folder = *PluginsFolder(), lists = folder / "Footwear", own = std::filesystem::current_path() / "own" / "Footwear.txt";
+	std::error_code problem;
+	std::filesystem::remove_all(lists, problem);
+	std::filesystem::remove_all(own.parent_path(), problem);
+	WriteFile(lists / "b wedges.txt", "Some.esp | 801 | wedges | 4.34 | Toy-Block Wedge\r\nSome.esp | 802 | loafers\r\nSome.esp | 803 | loafers\r\nSome.esp | F00 | boots\r\n");
+	WriteFile(lists / "a barefoot.txt", "Some.esp | 800 | bare | | every outfit without shoes\r\n");
+	const auto clothes = [](Loaded& l) {
+		l.s.keywords = { l.s.game.Form("BGSKeyword", 0x40, 0x01000800) };
+		l.s.Wardrobe();
+		return std::array{ l.s.Armor(0x01000801, "Thing"), l.s.Armor(0x01000802, "Thing"), l.s.Armor(0x01000803, "Thing"), l.s.Armor(0x01000804, "Dress", { 0x01000800 }), l.s.Armor(0x0401F000, "Riveted Boot") };
+	};
+	{
+		Loaded     l;
+		const auto [wedges, loafers, third, dress, leg] = clothes(l);
+		l.s.Fill();
+		g_ownList = own;
+		Start();
+		l.Ready();
+		Check(!g_idle && Told::Has("load order: 5 full plugins and 0 light ones; 6 things to wear, 1 keywords") && Told::Has("files: 2 lists, 4 things in this game whose kind they give; 1 of these is a keyword"), "the lists are read: \"" + Told::Last("files: ") + "\"");
+		Check(Told::Count("is no kind that this build knows, so it's taken for shoes") == 1 && Told::Has("b wedges.txt, line 2: \"loafers\" is no kind") && Told::Has("b wedges.txt, line 4, does nothing: Some.esp has nothing to wear, and no keyword, by the ID F00"), "a word that it doesn't know is told once, and a line for nothing at all");
+		l.s.Wear({ 54 }, wedges);
+		l.Play(500ms);
+		const bool wedge = l.s.Feet() == 307.0F;
+		l.s.Off({ 54 });
+		l.s.Wear({ 33 }, dress);
+		l.Play(500ms);
+		const bool bare = l.s.Feet() == 0.0F;
+		l.s.Wear({ 44 }, leg);
+		l.Play(500ms);
+		Check(wedge && bare && l.s.Feet() == 0.0F && Told::Last("worn: ").contains("the game's own"), "wedges by their line, a dress by its keyword's, and a thing of the game's own by the plugin that it's in: \"" + Told::Last("worn: ") + "\"");
+		l.s.Off({ 44 });
+		l.s.Wear({ 54 }, third);
+		l.Play(500ms);
+		const bool shoes = l.s.Feet() == 300.0F;
+		WriteFile(own, "# mine\r\nSome.esp | 803 | none | | it's a belt\r\n");
+		l.Play(500ms);
+		const bool waits = l.s.Feet() == 300.0F;
+		l.Send(F4SE::MessagingInterface::kPreLoadGame, false);
+		l.Send(F4SE::MessagingInterface::kPostLoadGame, true);
+		l.Play(500ms);
+		Check(shoes && waits && l.s.Feet() == 0.0F && Told::Has("files: something in the lists has changed") && Told::Has("the player's own Footwear.txt: 1 item, 0 mistakes") && Told::Last("worn: 01000803").contains("by") == false && Told::Last("worn: 01000803").contains("the player's own Footwear.txt, line 2: it's a belt"), "the player's own list is read with the next save that loads, and its lines count over the others: \"" + Told::Last("worn: 01000803") + "\"");
+		const auto was = Told::Count("files: ");
+		l.Send(F4SE::MessagingInterface::kPreLoadGame, false);
+		l.Send(F4SE::MessagingInterface::kPostLoadGame, true);
+		Check(Told::Count("files: ") == was, "with nothing changed, they aren't read again");
+	}
+	{
+		Loaded     l;
+		const auto all = clothes(l);
+		l.s.Fill();
+		Game::Put(l.s.handler + Order::At::kLightFiles + 0x10, 99999U);
+		Start();
+		l.Ready();
+		l.s.Wear({ 54 }, all[0]);
+		l.Play(500ms);
+		Check(Told::Has("load order: no list counts, since it doesn't read as it should") && l.s.Feet() == 900.0F && !g_idle, "a list of light plugins that makes no sense: no list counts, and it goes by the names: \"" + Told::Last("load order: ") + "\"");
+	}
+	{
+		Loaded l;
+		l.s.Wardrobe("");
+		Start();
+		l.Ready();
+		l.Play(100ms);
+		l.Send(F4SE::MessagingInterface::kPreLoadGame, false);
+		l.Send(F4SE::MessagingInterface::kPostLoadGame, true);
+		Check(!g_idle && Told::Count("files: ") == 0 && Told::Count("load order: ") == 0, "without the global, no list is even looked for");
+	}
+	std::filesystem::remove_all(lists, problem);
+	std::filesystem::remove_all(own.parent_path(), problem);
 }

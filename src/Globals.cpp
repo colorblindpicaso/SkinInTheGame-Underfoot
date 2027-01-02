@@ -17,12 +17,26 @@ namespace Globals
 
 		// The mod's own names, and the ones its test records have until it's released.
 		constexpr std::array<std::string_view, 2>      kFamilies{ "SITG_GroundUnderfoot", "DMT_GroundUnderfoot1" };
-		constexpr std::array<std::string_view, kCount> kEnds{ "", "_FallUnits", "_FallClass", "_FallSerial", "_FallSeen", "_FallFloorUnits" };
+		constexpr std::array<std::string_view, 6>      kEnds{ "", "_FallUnits", "_FallClass", "_FallSerial", "_FallSeen", "_FallFloorUnits" };
+		constexpr std::array<std::array<std::string_view, 5>, 2> kFootwears{ {
+			{ "SITG_FootwearKind", "SITG_FootwearThingHigh", "SITG_FootwearThingLow", "SITG_FootwearThingSlot", "SITG_FootwearMark" },
+			{ "DMT_FootwearKind1", "DMT_FootwearThingHigh1", "DMT_FootwearThingLow1", "DMT_FootwearThingSlot1", "DMT_FootwearMark1" },
+		} };
+
+		[[nodiscard]] std::string FullName(std::size_t a_family, std::size_t a_which)
+		{
+			return a_which < kEnds.size() ? std::format("{}{}", kFamilies[a_family], kEnds[a_which]) : std::string{ kFootwears[a_family][a_which - kEnds.size()] };
+		}
 	}
 
 	bool Shelf::HasFalls() const noexcept
 	{
-		return std::ranges::all_of(found.begin() + 1, found.end(), [](Address a_at) { return a_at != 0; });
+		return std::ranges::all_of(found.begin() + 1, found.begin() + kEnds.size(), [](Address a_at) { return a_at != 0; });
+	}
+
+	bool Shelf::HasMarks() const noexcept
+	{
+		return std::ranges::all_of(found.begin() + kEnds.size(), found.end(), [](Address a_at) { return a_at != 0; });
 	}
 
 	std::string Shelf::Find(Memory::Reader& a_reader, const Memory::Image& a_image, Address a_handler, const Materials::Teller& a_tell)
@@ -39,7 +53,7 @@ namespace Globals
 		std::array<std::array<std::string, kCount>, kFamilies.size()> names;
 		for (std::size_t of = 0; of < names.size(); ++of) {
 			for (std::size_t i = 0; i < kCount; ++i) {
-				names[of][i] = Materials::Small(std::string{ kFamilies[of] } + std::string{ kEnds[i] });
+				names[of][i] = Materials::Small(FullName(of, i));
 			}
 		}
 		std::array<std::array<Address, kCount>, kFamilies.size()>       all{};
@@ -86,7 +100,7 @@ namespace Globals
 		if (odd * 10 > forms.size()) {
 			return std::format("{} of the {} in the game's list of globals aren't any: the first is a \"{}\"", odd, forms.size(), first);
 		}
-		// All six from one family: the mod's own if it has the ground's, and otherwise the tests'.
+		// All of them from one family: the mod's own if it has the ground's, and otherwise the tests'.
 		family = times[0][0] != 0 ? 0 : 1;
 		found = all[family];
 		ids = numbers[family];
@@ -94,9 +108,9 @@ namespace Globals
 		std::string alone;
 		for (std::size_t i = 0; i < kCount; ++i) {
 			if (times[family][i] == 0) {
-				missing += std::format("{}{}{}", missing.empty() ? "; not there: " : ", ", kFamilies[family], kEnds[i]);
+				missing += std::format("{}{}", missing.empty() ? "; not there: " : ", ", FullName(family, i));
 			} else if (found[i] == 0) {
-				alone += std::format("; {}{} is {}, so it's left alone", kFamilies[family], kEnds[i], times[family][i] > 1 ? "there more than once" : "constant");
+				alone += std::format("; {} is {}, so it's left alone", FullName(family, i), times[family][i] > 1 ? "there more than once" : "constant");
 			}
 		}
 		if (odd != 0) {
@@ -105,12 +119,12 @@ namespace Globals
 		if (family == 0 && times[1][0] != 0) {
 			alone += std::format("; {} is there too, and is left alone", kFamilies[1]);
 		}
-		a_tell(std::format("globals: {} looked through{}{}{}{}", forms.size(), Has(Which::kGround) && HasFalls() ? std::format("; all six of ours are there, as {}", kFamilies[family]) : std::string{}, missing, alone,
-			!Has(Which::kGround) ? ". The ground goes unwritten" : HasFalls() ? "" : ". No landing is offered"));
+		a_tell(std::format("globals: {} looked through{}{}{}{}", forms.size(), Has(Which::kGround) && HasFalls() ? std::format("; the ground's six are there, as {}", kFamilies[family]) : std::string{}, missing, alone,
+			std::format("{}{}", !Has(Which::kGround) ? ". The ground goes unwritten" : HasFalls() ? "" : ". No landing is offered", !Has(Which::kFootwear) ? ". What she has on isn't read" : HasMarks() ? "" : ". No page asks about a thing that nobody can place")));
 		return {};
 	}
 
-	std::string Shelf::NameOf(Which a_which) const { return std::format("{}{}", kFamilies[family], kEnds[Index(a_which)]); }
+	std::string Shelf::NameOf(Which a_which) const { return FullName(family, Index(a_which)); }
 
 	bool Shelf::Still(Memory::Reader& a_reader, const Memory::Image& a_image, std::size_t a_which) const
 	{

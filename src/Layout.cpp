@@ -1,5 +1,5 @@
-// Checks the offsets that Guard.h, Materials.h, Globals.h and Underfoot.h read the game's memory by
-// against the library's own classes, so that a slip or a changed layout stops the build and not the
+// Checks the offsets that Guard.h, Materials.h, Globals.h, Order.h, Underfoot.h and Worn.h read the game's
+// memory by against the library's own classes, so that a slip or a changed layout stops the build and not the
 // game.
 //
 // It is compiled with every build and linked into nothing (CMakeLists.txt). The library's class
@@ -14,7 +14,9 @@
 #include "Globals.h"
 #include "Guard.h"
 #include "Materials.h"
+#include "Order.h"
 #include "Underfoot.h"
+#include "Worn.h"
 
 namespace
 {
@@ -69,5 +71,27 @@ namespace
 	static_assert(offsetof(RE::TESDataHandler, compiledFileCollection) + offsetof(RE::TESFileCollection, files) == Materials::At::kFiles);
 	static_assert(offsetof(RE::TESFile, filename) == Materials::At::kFileName && sizeof(RE::TESFile::filename) == Materials::At::kFileNameBytes);
 	static_assert(offsetof(RE::TESFile, compileIndex) == Materials::At::kFileIndex && sizeof(RE::TESFile::compileIndex) == 1);
-	static_assert(sizeof(RE::BSStringPool::Entry) == 0x18);  // Memory.cpp reads a name's text after it
+	static_assert(sizeof(RE::BSStringPool::Entry) == 0x18);  // Memory.cpp and Worn.cpp read a name's text after it
+
+	// The load order, and everything there is to wear
+	static_assert(offsetof(RE::TESForm, formID) == Order::At::kFormID && Order::At::kForms == Materials::At::kForms && Order::At::kArrayBytes == Materials::At::kArrayBytes && Order::At::kArraySize == Materials::At::kArraySize);
+	static_assert(std::to_underlying(RE::ENUM_FORM_ID::kARMO) == Order::At::kArmorKind && std::to_underlying(RE::ENUM_FORM_ID::kKYWD) == Order::At::kKeywordKind);
+	static_assert(offsetof(RE::TESDataHandler, compiledFileCollection) + offsetof(RE::TESFileCollection, files) == Order::At::kFiles);
+	static_assert(offsetof(RE::TESDataHandler, compiledFileCollection) + offsetof(RE::TESFileCollection, smallFiles) == Order::At::kLightFiles);
+	static_assert(offsetof(RE::TESFile, filename) == Order::At::kFileName && sizeof(RE::TESFile::filename) == Order::At::kFileNameBytes);
+	static_assert(offsetof(RE::TESFile, compileIndex) == Order::At::kFileIndex && offsetof(RE::TESFile, smallFileCompileIndex) == Order::At::kLightIndex);
+
+	// What she has on
+	static_assert(offsetof(RE::Actor, biped) == Worn::At::kBiped);
+	static_assert(offsetof(RE::TESRace, formSkin) == Worn::At::kRaceSkin && offsetof(RE::TESNPC, formSkin) == Worn::At::kBaseSkin);
+	static_assert(offsetof(RE::BipedAnim, object) == Worn::At::kSlots && sizeof(RE::BIPOBJECT) == Worn::At::kSlotSize);
+	static_assert(std::to_underlying(RE::BIPED_OBJECT::kEditorCount) == Worn::kSlotCount);
+	static_assert(offsetof(RE::BIPOBJECT, parent) + offsetof(RE::BGSObjectInstance, object) == Worn::At::kSlotForm);
+	static_assert(offsetof(RE::BIPOBJECT, parent) + offsetof(RE::BGSObjectInstance, instanceData) == Worn::At::kSlotCopy && sizeof(RE::BSTSmartPointer<RE::TBO_InstanceData>) == sizeof(void*));
+	static_assert(offsetof(RE::BIPOBJECT, part) == Worn::At::kSlotModel && std::is_same_v<decltype(RE::BIPOBJECT::part), RE::TESModel*>);
+	static_assert(offsetof(RE::TESModel, model) == Worn::At::kModelPath && sizeof(RE::BSFixedString) == sizeof(void*));
+	static_assert(offsetof(RE::TESForm, formID) == Worn::At::kFormID && offsetof(RE::TESObjectARMO, fullName) == Worn::At::kName);
+	static_assert(offsetof(RE::TESObjectARMO, keywords) == Worn::At::kArmorKeywords && offsetof(RE::TESObjectARMO, numKeywords) == Worn::At::kArmorKeywords + 8);
+	static_assert(offsetof(RE::TESObjectARMO::InstanceData, keywords) == Worn::At::kCopyKeywords);
+	static_assert(offsetof(RE::BGSKeywordForm, keywords) == Worn::At::kKeywords && offsetof(RE::BGSKeywordForm, numKeywords) == Worn::At::kKeywords + 8);
 }

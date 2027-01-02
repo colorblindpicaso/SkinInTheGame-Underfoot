@@ -1,0 +1,195 @@
+# The words that tell what a worn thing is, for things that carry no keyword of ours and are on no list.
+# One word to a line under its heading, in small letters. A plural in s or es is found by itself.
+# A word counts only as a whole word: "wheel" isn't a heel, and "socket" isn't a sock. Words run
+# together by capitals or numbers are taken apart first: "ConverseShoes_F" is converse, shoes and f.
+# An entry of two words is written with a space, and it's looked for first: a "boot knife" is no boot.
+
+[shoes]
+shoe
+boot
+sneaker
+trainer
+sandal
+slipper
+heel
+high heel
+stiletto
+pump
+wedge
+platform
+loafer
+moccasin
+oxford
+brogue
+clog
+flip flop
+flipflop
+espadrille
+ballet flat
+mary jane
+footwear
+skate
+rollerskate
+galosh
+wader
+cleat
+converse
+chuck
+
+[socks]
+sock
+stocking
+tights
+pantyhose
+nylons
+footwrap
+hosiery
+
+[bare]
+barefoot
+bare feet
+bare foot
+no shoes
+without shoes
+shoeless
+
+[other]
+boot knife
+boot sheath
+ankle holster
+ankle chain
+foot chain
+pump shotgun
+pump action
+shoe bag
+backpack
+back pack
+pack
+bag
+handbag
+purse
+satchel
+pouch
+duffel
+duffle
+rucksack
+knapsack
+holster
+bandolier
+bandoleer
+belt
+harness
+strap
+rig
+webbing
+sheath
+scabbard
+sword
+katana
+machete
+knife
+dagger
+axe
+bat
+gun
+pistol
+revolver
+rifle
+shotgun
+smg
+launcher
+bow
+quiver
+shield
+cape
+cloak
+poncho
+scarf
+shawl
+wing
+tail
+ear
+horn
+hair
+wig
+hat
+cap
+helmet
+hood
+mask
+glasses
+goggles
+headset
+headphones
+earring
+necklace
+choker
+collar
+bracelet
+bangle
+wristband
+watch
+ring
+piercing
+anklet
+nail
+tattoo
+glove
+gauntlet
+sleeve
+bra
+panties
+panty
+thong
+underwear
+lingerie
+corset
+garter
+vest
+jacket
+coat
+hoodie
+shirt
+top
+blouse
+sweater
+dress
+skirt
+jeans
+pants
+trousers
+shorts
+leggings
+canteen
+lantern
+flashlight
+lamp
+radio
+camera
+binoculars
+bottle
+blanket
+bedroll
+sleeping bag
+umbrella
+parasol
+jetpack
+jet pack
+parachute
+teddy
+plushie
+leg
+knee
+kneepad
+shin
+thigh
+greave
+armor
+armour
+toenail
+fingernail
+manicure
+pedicure
+jewelry
+jewellery
+henna

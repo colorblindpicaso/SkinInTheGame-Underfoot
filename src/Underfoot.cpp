@@ -33,7 +33,7 @@ namespace Underfoot
 	}
 
 	Runner::Runner(const Sources& a_sources, Materials::Teller a_tell) :
-		sources(a_sources), tell(std::move(a_tell))
+		sources(a_sources), tell(std::move(a_tell)), feet(tell)
 	{}
 
 	void Runner::Learn(Address a_handler)
@@ -61,16 +61,23 @@ namespace Underfoot
 		lastMaterial = 0;
 		lastLayer = 0;
 		withdrawn.reset();
-		Quiet();
+		feet.Restart();
+		marked.reset();
+		Quiet(feet.Settled());
 		// A number that was withdrawn is in no save, and a script that was saved while it took one still has
 		// it. So the numbers go on from the highest so far, this session's and the save's, with some to spare.
 		last += kPassedOver;
 	}
 
-	void Runner::Quiet()
+	void Runner::Quiet(Feet::Kind a_feet)
 	{
 		unwritten = false;
 		Set(Which::kGround, static_cast<float>(std::to_underlying(Kind::kNone)));
+		Set(Which::kFootwear, static_cast<float>(Kinds::Number(a_feet)));
+		shown = {};
+		for (const auto which : { Which::kThingHigh, Which::kThingLow, Which::kThingSlot, Which::kMark }) {  // an answer from before could be about another thing
+			Set(which, 0.0F);
+		}
 		offered = false;
 		const auto serial = shelf.Get(reader, sources.image, Which::kFallSerial);
 		const auto seen = shelf.Get(reader, sources.image, Which::kFallSeen);
@@ -160,6 +167,7 @@ namespace Underfoot
 		passed = a_now;
 		auto    ran = step / kUnseen;  // the time that an offer has waited
 		Reading reading;
+		hers = 0;
 		if (Look(reading)) {
 			ran = reading.runs ? step : Clock::duration::zero();  // the world stands still in menus, and her controller's steps with it
 			const auto under = Judge(reading);
@@ -188,11 +196,22 @@ namespace Underfoot
 		} else {
 			Lose();
 		}
+		if (shelf.Has(Which::kFootwear)) {
+			if (guard.says != Guard::Says::kClear) {
+				feet.Lose();
+			} else if (hers != 0 && a_thread == sources.mainThread) {
+				feet.Look(sources.image, hers, a_now);
+			}
+		}
 		const auto stops = [&] { return reader.Fault().empty() ? broken : reader.Fault(); };
 		if (auto why = stops(); !why.empty()) {
 			return why;  // a pass that went wrong writes nothing more
 		}
 		Write();
+		if (shelf.HasMarks() && a_thread == sources.mainThread) {  // an answer has the lists read again, and the game's records with them
+			Hear();
+			Show(feet.Unplaced());
+		}
 		if (auto why = stops(); !why.empty()) {
 			return why;
 		}
@@ -222,6 +241,7 @@ namespace Underfoot
 			++minute.uncleared;
 			return false;
 		}
+		hers = player;
 		Address process = 0;
 		Address middle = 0;
 		Address now = 0;
@@ -393,7 +413,7 @@ namespace Underfoot
 		return material ? std::format("{:08X} \"{}\" ({}), layer {}", material->form, material->name, material->how, a_layer) : std::format("material 0x{:08X}, which no form has, layer {}", a_material, a_layer);
 	}
 
-	// A material that no form has, told once: the hub can look up whose it is.
+	// A material that no form has, told once, so that it can be looked up whose it is.
 	void Runner::Meet(const Reading& a_reading, const Under& a_under)
 	{
 		if (a_under.held && !a_under.body && !a_under.material && strangers.size() < kStrangersTold && strangers.insert(a_reading.material).second) {
@@ -416,6 +436,42 @@ namespace Underfoot
 		if (const auto now = Value(Which::kGround); now && *now != value) {
 			Set(Which::kGround, value);
 			++minute.written;
+		}
+		const auto feetNow = static_cast<float>(Kinds::Number(feet.Settled()));
+		if (const auto now = Value(Which::kFootwear); now && *now != feetNow) {
+			Set(Which::kFootwear, feetNow);
+		}
+	}
+
+	// The page's answer is about the thing that the globals named when it came: so it's taken before they name another.
+	void Runner::Hear()
+	{
+		const auto number = Value(Which::kMark);
+		if (!number || *number == 0.0F || *number == Marks::kRefused) {
+			return;
+		}
+		const auto said = Marks::Hear(*number);
+		const bool clear = guard.says == Guard::Says::kClear;
+		const bool about = said && (said->answer == Marks::Answer::kBack || (shown.id != 0 && said->low == (shown.id & 0xFFFF)));
+		if (!clear || !about) {
+			RefuseMark();
+			tell(std::format("mark: {:.0f} came from the page, and {}", *number, !clear ? "she may not be read" : said ? "it's not about what the page has now" : "that's no answer"));
+			return;
+		}
+		Set(Which::kMark, 0.0F);
+		marked = Marks::Mark{ said->answer, shown.id, shown.name };
+	}
+
+	// A global holds sixteen bits exactly, and a whole ID not always.
+	void Runner::Show(const Feet::Stranger* a_thing)
+	{
+		if (const auto id = a_thing ? a_thing->id : 0U; id != shown.id) {
+			shown = a_thing ? *a_thing : Feet::Stranger{};
+		}
+		for (const auto& [which, value] : { std::pair{ Which::kThingHigh, shown.id >> 16 }, std::pair{ Which::kThingLow, shown.id & 0xFFFF }, std::pair{ Which::kThingSlot, shown.slot } }) {
+			if (const auto now = Value(which); now && *now != static_cast<float>(value)) {
+				Set(which, static_cast<float>(value));
+			}
 		}
 	}
 

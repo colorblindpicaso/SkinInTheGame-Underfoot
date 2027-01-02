@@ -1,21 +1,20 @@
-Underfoot 0.4.5 (stage B), sixth hold: its test runs, 25 December 2026. Built by zig 0.17.1's clang for Windows and run on Wine 9.0.
+Underfoot 0.6.0, the footwear reader and the player's own word: its test runs, 30 December 2026, third hold. Built by zig 0.17.1's clang for Windows and run on Wine 9.0.
 
-1. The plugin's code inside the test program, with a made-up game's memory (build.sh, run.sh): 255 checks, all passed.
-2. The plugin's own DLL, built here with clang in Microsoft's binary form, in a stand-in for the game (dll.sh): 26 checks, all passed. So they are on a DLL built by its own CMakeLists.txt, with GitHub's options.
-3. Planted faults (mutants.py): the plugin broken on purpose in 147 ways, and the tests notice every one. 27 were planted in this hold, all that touch main.cpp and the log. The other 120 touch files that are 0.4.4's, byte for byte, and were planted in its hold.
-4. What runs as Windows loads the DLL, from the linker's map (early.py), below. That DllMain comes with my free build, which takes it from another library's file. Microsoft's has it from the compiler's own runtime.
-5. Ten of Underfoot's own logs from his game (0.3.2 to 0.3.8), last night's among them, played through the rules (harness.exe replay): 3,338 changes under her settle to 618, and 0.4.4 makes the very same lines of them.
-6. With test 50's scripts in the stand-in for the script engine: 0.4.4's runs, since the rules haven't changed. 500 scenes with every quest of ours at work and ten times the usual falls: 34,631 falls, 14,897 of them offered. The script took each once, by its own numbers and nobody else's, and judged it by the rules.
-7. Its sources against Microsoft's own open C++ library (vs-2022-17.14): everything compiles, and nothing asks for a file beside the usual runtime. Clang's stricter warnings and its analyzer: nothing.
+1. The plugin's code inside the test program, with a made-up game's memory (build.sh, run.sh): 520 checks, all passed.
+2. The plugin's own DLL, built here with clang in Microsoft's binary form, in a stand-in for the game (dll.sh): 31 checks, all passed. So they are on a DLL built by its own CMakeLists.txt, with GitHub's options.
+3. Planted faults (mutants.py): the plugin broken on purpose in 299 ways, and the tests notice every one. 20 were planted in this hold, all those in Lists.cpp, the one file with code that has changed. The rest are the second hold's, of 26 December: 209 were planted for 0.6 then, all that touch a file that's new or has changed since 0.5.0. The other 90 touch files that are 0.5.0's, byte for byte, and their lines are from its runs.
+4. The guess by words, against the rule in Python that it was made from (names\compare_names.py): 30,000 made-up names, the same answer to every one. (Of 26 December: neither has changed.)
+5. What runs as Windows loads the DLL, from the linker's map (early.py), below. That DllMain comes with my free build, which takes it from another library's file. Microsoft's has it from the compiler's own runtime.
+6. Its sources against Microsoft's own open C++ library (vs-2022-17.14): everything compiles, and nothing asks for a file beside the usual runtime. Clang's stricter warnings and its analyzer, on 26 December: nothing.
 
 ==================== 1. The plugin's code ====================
 TEST 1. The table: 156 materials, and what each is to her feet
   pass  every row has its own ID, a group and a landing
-  pass  hard: 10 of them as he ruled
-  pass  some give: 10 of them as he ruled
-  pass  soft: 15 of them as he ruled
-  pass  cushioning: 2 of them as he ruled
-  pass  a body: 5 of them as he ruled
+  pass  hard: 10 of them as the design has them
+  pass  some give: 10 of them as the design has them
+  pass  soft: 15 of them as the design has them
+  pass  cushioning: 2 of them as the design has them
+  pass  a body: 5 of them as the design has them
   pass  wood of every kind gives, and nothing but an actor's own materials is a body
 TEST 2. The ground settles
   pass  no reading at first
@@ -72,22 +71,22 @@ TEST 4. The game's materials and layers
   pass  a parent that's something else isn't followed, and that's told
   pass  one that's its own parent doesn't hold it up for good
 TEST 5. The mod's own globals
-  pass  "globals: 8 looked through; all six of ours are there, as DMT_GroundUnderfoot1"
+  pass  "globals: 8 looked through; the ground's six are there, as DMT_GroundUnderfoot1; not there: DMT_FootwearKind1, DMT_FootwearThingHigh1, DMT_FootwearThingLow1, DMT_FootwearThingSlot1, DMT_FootwearMark1. What she has on isn't read"
   pass  each is where its name says, read and written
   pass  one that holds no number is none
   pass  another global that has come to lie where one of ours was: neither read nor written
   pass  and one that has become something else is left alone
-  pass  the mod's own names go before the tests', however they're written: "globals: 14 looked through; all six of ours are there, as SITG_GroundUnderfoot; DMT_GroundUnderfoot1 is there too, and is left alone"
-  pass  none of them there: "globals: 2 looked through; not there: DMT_GroundUnderfoot1, DMT_GroundUnderfoot1_FallUnits, DMT_GroundUnderfoot1_FallClass, DMT_GroundUnderfoot1_FallSerial, DMT_GroundUnderfoot1_FallSeen, DMT_GroundUnderfoot1_FallFloorUnits. The ground goes unwritten"
-  pass  the ground's alone: "globals: 3 looked through; not there: DMT_GroundUnderfoot1_FallUnits, DMT_GroundUnderfoot1_FallClass, DMT_GroundUnderfoot1_FallSerial, DMT_GroundUnderfoot1_FallSeen, DMT_GroundUnderfoot1_FallFloorUnits. No landing is offered"
-  pass  the ground's is there 2 times: which one is ours, nobody knows, so none is written: "globals: 10 looked through; SITG_GroundUnderfoot is there more than once, so it's left alone; DMT_GroundUnderfoot1 is there too, and is left alone. The ground goes unwritten"
-  pass  the ground's is there 3 times: which one is ours, nobody knows, so none is written: "globals: 11 looked through; SITG_GroundUnderfoot is there more than once, so it's left alone; DMT_GroundUnderfoot1 is there too, and is left alone. The ground goes unwritten"
-  pass  one of a landing's is there twice: "globals: 10 looked through; SITG_GroundUnderfoot_FallSeen is there more than once, so it's left alone; DMT_GroundUnderfoot1 is there too, and is left alone. No landing is offered"
-  pass  the ground's is constant: "globals: 9 looked through; SITG_GroundUnderfoot is constant, so it's left alone; DMT_GroundUnderfoot1 is there too, and is left alone. The ground goes unwritten"
-  pass  one of a landing's is: "globals: 9 looked through; SITG_GroundUnderfoot_FallSeen is constant, so it's left alone; DMT_GroundUnderfoot1 is there too, and is left alone. No landing is offered"
+  pass  the mod's own names go before the tests', however they're written: "globals: 14 looked through; the ground's six are there, as SITG_GroundUnderfoot; not there: SITG_FootwearKind, SITG_FootwearThingHigh, SITG_FootwearThingLow, SITG_FootwearThingSlot, SITG_FootwearMark; DMT_GroundUnderfoot1 is there too, and is left alone. What she has on isn't read"
+  pass  none of them there: "globals: 2 looked through; not there: DMT_GroundUnderfoot1, DMT_GroundUnderfoot1_FallUnits, DMT_GroundUnderfoot1_FallClass, DMT_GroundUnderfoot1_FallSerial, DMT_GroundUnderfoot1_FallSeen, DMT_GroundUnderfoot1_FallFloorUnits, DMT_FootwearKind1, DMT_FootwearThingHigh1, DMT_FootwearThingLow1, DMT_FootwearThingSlot1, DMT_FootwearMark1. The ground goes unwritten. What she has on isn't read"
+  pass  the ground's alone: "globals: 3 looked through; not there: DMT_GroundUnderfoot1_FallUnits, DMT_GroundUnderfoot1_FallClass, DMT_GroundUnderfoot1_FallSerial, DMT_GroundUnderfoot1_FallSeen, DMT_GroundUnderfoot1_FallFloorUnits, DMT_FootwearKind1, DMT_FootwearThingHigh1, DMT_FootwearThingLow1, DMT_FootwearThingSlot1, DMT_FootwearMark1. No landing is offered. What she has on isn't read"
+  pass  the ground's is there 2 times: which one is ours, nobody knows, so none is written: "globals: 10 looked through; not there: SITG_FootwearKind, SITG_FootwearThingHigh, SITG_FootwearThingLow, SITG_FootwearThingSlot, SITG_FootwearMark; SITG_GroundUnderfoot is there more than once, so it's left alone; DMT_GroundUnderfoot1 is there too, and is left alone. The ground goes unwritten. What she has on isn't read"
+  pass  the ground's is there 3 times: which one is ours, nobody knows, so none is written: "globals: 11 looked through; not there: SITG_FootwearKind, SITG_FootwearThingHigh, SITG_FootwearThingLow, SITG_FootwearThingSlot, SITG_FootwearMark; SITG_GroundUnderfoot is there more than once, so it's left alone; DMT_GroundUnderfoot1 is there too, and is left alone. The ground goes unwritten. What she has on isn't read"
+  pass  one of a landing's is there twice: "globals: 10 looked through; not there: SITG_FootwearKind, SITG_FootwearThingHigh, SITG_FootwearThingLow, SITG_FootwearThingSlot, SITG_FootwearMark; SITG_GroundUnderfoot_FallSeen is there more than once, so it's left alone; DMT_GroundUnderfoot1 is there too, and is left alone. No landing is offered. What she has on isn't read"
+  pass  the ground's is constant: "globals: 9 looked through; not there: SITG_FootwearKind, SITG_FootwearThingHigh, SITG_FootwearThingLow, SITG_FootwearThingSlot, SITG_FootwearMark; SITG_GroundUnderfoot is constant, so it's left alone; DMT_GroundUnderfoot1 is there too, and is left alone. The ground goes unwritten. What she has on isn't read"
+  pass  one of a landing's is: "globals: 9 looked through; not there: SITG_FootwearKind, SITG_FootwearThingHigh, SITG_FootwearThingLow, SITG_FootwearThingSlot, SITG_FootwearMark; SITG_GroundUnderfoot_FallSeen is constant, so it's left alone; DMT_GroundUnderfoot1 is there too, and is left alone. No landing is offered. What she has on isn't read"
   pass  looked for once more, and nothing found: what was found before is forgotten
   pass  something else in a list of nine: "1 of the 8 in the game's list of globals aren't any: the first is a "TESRace""
-  pass  and in a list of nearly fifty: that one is left alone, and ours are found: "globals: 48 looked through; all six of ours are there, as DMT_GroundUnderfoot1; 1 in the list aren't globals and are left alone, the first a "TESRace""
+  pass  and in a list of nearly fifty: that one is left alone, and ours are found: "globals: 48 looked through; the ground's six are there, as DMT_GroundUnderfoot1; not there: DMT_FootwearKind1, DMT_FootwearThingHigh1, DMT_FootwearThingLow1, DMT_FootwearThingSlot1, DMT_FootwearMark1; 1 in the list aren't globals and are left alone, the first a "TESRace". What she has on isn't read"
 TEST 6. The ground, from the game's memory to the global
   pass  before the game's records are read, nothing is written
   pass  once they are: no reading, and a landing that nobody took is no longer offered
@@ -151,7 +150,7 @@ TEST 6. The ground, from the game's memory to the global
   pass  the game's other kind of controller will do as well
   pass  and so will one in which the controller's own part comes second, as long as the way leads to that part
   pass  without the globals it reads and tells the log all the same: "ground: 1, stone | on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line"
-  pass  a line a minute, and one for each thread: "minute: 60.0 seconds, 6000 passes, 6000 of them on the game's main thread; 0 while a save loaded, 1 without the guard's word, 0 without the way to her controller, 0 in the air; under her 1 changes and 1 settled, the global written 1 times; 0 landings, 0 offered; 0.7 microseconds a pass, 0.2 of them the guard's, and 31.7 the longest"
+  pass  a line a minute, and one for each thread: "minute: 60.0 seconds, 6000 passes, 6000 of them on the game's main thread; 0 while a save loaded, 1 without the guard's word, 0 without the way to her controller, 0 in the air; under her 1 changes and 1 settled, the global written 1 times; 0 landings, 0 offered; 1.7 microseconds a pass, 0.6 of them the guard's, and 260.3 the longest"
 TEST 7. Landings, from the game's memory to the globals
   pass  4.2 meters onto concrete, and its number is past the one that was on offer before: "landing 1: 4.20 m (294.0 units), from 8162.8 to 7868.8 in 0.93 s | the game's own: from 116.61 m (8162.8 units), 0.00 s | 0 (hard), on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | now on the ground, held up in way 2, for 134 steps | offered as number 142"
   pass  the next, before the scripts have taken that one: nothing they may be reading changes
@@ -235,7 +234,7 @@ TEST 8. How it starts
   pass  while it's held open, nobody can take it away or lock it, and the library can read it
   pass  and afterwards it's free again
 TEST 9. A session
-  pass  the game's data has loaded: "globals: 8 looked through; all six of ours are there, as DMT_GroundUnderfoot1"
+  pass  the game's data has loaded: "globals: 8 looked through; the ground's six are there, as DMT_GroundUnderfoot1; not there: DMT_FootwearKind1, DMT_FootwearThingHigh1, DMT_FootwearThingLow1, DMT_FootwearThingSlot1, DMT_FootwearMark1. What she has on isn't read"
   pass  she stands on concrete: "ground: 1, stone | on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line"
   pass  while a save loads, nothing is read and nothing written
   pass  the moment it has loaded: no reading, and no landing from before
@@ -260,7 +259,7 @@ TEST 9. A session
   pass  a last line that says why it stops needs no other
   pass  no handler: "idle for the rest of the session: the game's records don't read as they should: TESDataHandler isn't there"
 TEST 10. Passes on several threads at once
-  pass  13 loads, 3814 passes on the game's thread and 3190944 on four others: no fault, nobody stuck, and the ground right 13 times
+  pass  13 loads, 3923 passes on the game's thread and 3422480 on four others: no fault, nobody stuck, and the ground right 13 times
   pass  a pass that finds another at work leaves it to it, and the next does its own
   pass  the log names each thread once: 5 lines
 TEST 11. Memory gone wrong
@@ -269,32 +268,305 @@ TEST 11. Memory gone wrong
   pass  and if the address that Windows names isn't in what was being read, or it names none, no page is changed, and that's told of too
   pass  whichever thread it was on, and whatever faults come after it; and once it's been asked for, it's done with
   pass  an address in the middle of an object leads to no object, but to a part of one: "TESNPC+158"
-  pass  20000 rounds with something of the game's gone wrong: 9283 times it stops, and never is anything written but our own globals' values
-  pass  and it never hangs: the longest round took 2 ms
-        | 10717  it goes on
-        |  5043  a read of an object faulted 
-        |  1721  the player's slot holds an object of class 
-        |   694  a read of her process's middle-high data faulted 
+  pass  20000 rounds with something of the game's gone wrong: 9281 times it stops, and never is anything written but our own globals' values
+  pass  and it never hangs: the longest round took 6 ms
+        | 10719  it goes on
+        |  5040  a read of an object faulted 
+        |  1720  the player's slot holds an object of class 
+        |   693  a read of her process's middle-high data faulted 
         |   601  a read of her controller faulted 
+        |   317  the game's records don't read as they should
         |   311  where her character controller should be there's an object of class 
-        |   308  the game's records don't read as they should
-        |   182  a read of a name's entry faulted 
-        |   163  the address of her process's middle-high data reads as 0x7
-        |   150  the address of her controller reads as 0x3DF
-        |     8  a read of the game's list of globals faulted 
-        |     8  a read of a global's name faulted 
+        |   175  a read of a name's entry faulted 
+        |   164  the address of her process's middle-high data reads as 0x7
+        |   151  the address of her controller reads as 0x3DF
+        |     9  a read of a global's name faulted 
+        |     7  a read of the game's list of globals faulted 
 TEST 12. What a pass costs
   pass  a thousand passes with her standing, and five hundred in the air: the heap is asked for nothing (0 and 0 times)
   pass  nor while the guard says no, or hasn't proved itself (0 and 0)
   pass  a hundred thousand things that are no object of the game's: none is kept in mind (0 times)
-  pass  and the log says once a minute what a pass takes: "...offered; 0.8 microseconds a pass, 0.3 of them the guard's, and 22.9 the longest"
-ALL 255 CHECKS PASSED
+  pass  and the log says once a minute what a pass takes: "...offered; 2.5 microseconds a pass, 1.1 of them the guard's, and 67.5 the longest"
+TEST 13. What a thing is, by a list's word and by its own name
+  pass  23 words of a list, one or many; and what isn't one of them is nothing
+  pass  each has a name for the log
+  pass  the numbers are the design's, and can't change
+  pass  "Converse Shoes (Slot 54)": shoes, shoes: converse, shoes
+  pass  "Combat Boots" Armor\Someone\bootsF.nif: shoes, shoes: boots, boots (model)
+  pass  "Aria" Clothes\Aria\AriaHighHeels_1.nif: shoes, shoes: high heels (model)
+  pass  "Aria" Clothes\Aria\ariacombatboots_f.nif: shoes, shoes: ariacombatboots (model)
+  pass  "Flip-Flops, Teal": shoes, shoes: flip flops
+  pass  "Survivalist Backpack" Props\Backpacks\bp01.nif: nothing on her feet, something else: backpack
+  pass  "Bandolier": nothing on her feet, something else: bandolier
+  pass  "Hip Holster (Right)": nothing on her feet, something else: holster
+  pass  "Slung Hunting Rifle": nothing on her feet, something else: rifle
+  pass  "Marine Armor Left Leg": nothing on her feet, something else: armor, leg
+  pass  "Wagon Wheel": something unknown, no word says so
+  pass  "Socket Set": something unknown, no word says so
+  pass  "Reboots": something unknown, no word says so
+  pass  "Boot Knife": nothing on her feet, something else: boot knife
+  pass  "Slung Pump Shotgun": nothing on her feet, something else: pump shotgun
+  pass  "Boots and Backpack": something unknown, shoes: boots; something else: backpack
+  pass  "Leg Straps" Armor\Someone\boots_f.nif: something unknown, shoes: boots (model); something else: leg, straps
+  pass  "Leather Belt" Armor\Someone\boots_f.nif: something unknown, shoes: boots (model); something else: belt
+  pass  "Aria" Clothes\Shoes\aria_f.nif: shoes, shoes: shoes (folder)
+  pass  "Aria" Clothes/Bags/aria_f.nif: nothing on her feet, something else: bags (folder)
+  pass  "Aria Bag" Clothes\Shoes\aria_f.nif: nothing on her feet, something else: bag
+  pass  "Sleeping Bag, Rolled": nothing on her feet, something else: sleeping bag
+  pass  "Wool Socks": socks, socks: socks
+  pass  "Sandals with Socks": shoes, shoes: sandals; socks: socks
+  pass  "VTX-07" VTX\vtx07_F.nif: something unknown, no word says so
+  pass  "Vault 111 Jumpsuit": shoes, an outfit has its shoes drawn on
+  pass  "Summer Dress (Barefoot)": nothing on her feet, bare feet: barefoot; something else: dress
+  pass  "Bowler Hat": nothing on her feet, something else: hat
+  pass  "Something Else": nothing on her feet, no word says so, but shoes don't sit there
+  pass  "Red Sneakers": shoes, shoes: sneakers
+  pass  "Boots and Vest": nothing on her feet, shoes: boots; something else: vest, but shoes don't sit there
+  pass  "Glow Nails, Green": nothing on her feet, something else: nails
+  pass  "Glowing Toenails": nothing on her feet, something else: toenails
+  pass  "Gold Anklet": nothing on her feet, something else: anklet
+  pass  "Toe Rings": nothing on her feet, something else: rings
+  pass  "Ankle Chain": nothing on her feet, something else: ankle chain
+  pass  "Foot Jewelry": nothing on her feet, something else: jewelry
+  pass  "Pedicure": nothing on her feet, something else: pedicure
+  pass  "Lederstiefel": something unknown, no word says so
+  pass  "HDBoots2": shoes, shoes: boots
+  pass  "HDBoot": shoes, shoes: boot
+  pass  "Barefoot Boots": something unknown, shoes: boots; bare feet: barefoot
+  pass  "": something unknown, no word says so
+  pass  "Heeled Thing": something unknown, no word says so
+  pass  "Glasses Case": nothing on her feet, something else: glasses
+  pass  a thing that no word tells of is unknown on the legs, 54 to 59 and 61, and nothing to do with her feet anywhere else
+  pass  the game's own things: nothing on her feet off the body's slot, and an outfit has its shoes
+TEST 14. What she has on, from the game's memory to the global
+  pass  the game's data has loaded, and nothing is known yet: -2
+  pass  her skin alone: 0; "worn: nothing"
+  pass  a pair on no list, by its name: 300; "worn: 1C000801 "Converse Shoes (Slot 54)" on 54: 300, shoes: shoes: converse, shoes"
+  pass  a backpack on the very same slot: 0; "worn: 1D000801 "Survivalist Backpack" on 54: 0, nothing on her feet: something else: backpack"
+  pass  and the pair on another: 300; "worn: 1C000801 "Converse Shoes (Slot 54)" on 57: 300, shoes: shoes: converse, shoes"
+  pass  a dress that says by a listed keyword that it has no shoes: 0; "worn: 0B000940 "Agatha's Dress" on 33 39: 0, nothing on her feet: Barefoot.txt, line 1, for its keyword 0B000800"
+  pass  switched to Shod at the workbench: this copy has lost the keyword: 300; "worn: 0B000940 "Agatha's Dress" on 33 39: 300, shoes: this copy has lost the keyword 0B000800, by Barefoot.txt, line 1"
+  pass          "worn: 0B000940 "Agatha's Dress" on 33 39: 300, shoes: this copy has lost the keyword 0B000800, by Barefoot.txt, line 1"
+  pass  and back: 0; "worn: 0B000940 "Agatha's Dress" on 33 39: 0, nothing on her feet: Barefoot.txt, line 1, for its keyword 0B000800"
+  pass  an outfit whose parts lie on her legs' slots, too: 0; "worn: 0B000940 "Agatha's Dress" on 34: 0, nothing on her feet: Barefoot.txt, line 1, for its keyword 0B000800"
+  pass          and neither they nor her skin's own parts are things that she wears
+  pass  socks: 101; "worn: 0B000901 "Bobby" on 56: 101, thin socks: Socks.txt, line 1, for its keyword 0B000801"
+  pass  tape over them: 200; "worn: 0B000910 "Tape" on 57: 200, tape: Tape.txt, line 1"
+  pass  a jumpsuit of the game's over the tape: 300; "worn: 0B000910 "Tape" on 57: 200, tape: Tape.txt, line 1"
+  pass  wedges over that: a pair of its own comes before the shoes that are drawn on: 307; "worn: 0B000910 "Tape" on 57: 200, tape: Tape.txt, line 1"
+  pass  a pair whose kind in the list is a word that this build doesn't know: 300; "worn: 0B000910 "Tape" on 57: 200, tape: Tape.txt, line 1"
+  pass  a thing that nobody can place, over socks and tape: 900; "worn: 0B000910 "Tape" on 57: 200, tape: Tape.txt, line 1"
+  pass  and with wedges as well: shoes come first: 307; "worn: 0B000910 "Tape" on 57: 200, tape: Tape.txt, line 1"
+  pass  one of the game's own things on her leg, whatever it's called: 0; "worn: 0301F000 "Riveted Boot" on 44: 0, nothing on her feet: the game's own"
+  pass  a thing that only its model's path tells of: 300; "worn: 1E000801 "VTX-07" on 55: 300, shoes: shoes: high heels (model)"
+  pass  in power armor, by the race that the game lends her: 300; "worn: she's in power armor, which counts as shoes"
+  pass  and out of it: 0; "worn: 0B000940 "Agatha's Dress" on 33 39: 0, nothing on her feet: Barefoot.txt, line 1, for its keyword 0B000800"
+  pass  a piece of it, by its keyword: 300; "worn: she's in power armor, which counts as shoes"
+  pass  a swap never reads as bare feet
+  pass  two listed keywords on one thing: the later line counts: 308; "worn: 0B000950 "Thing" on 54: 308, boots: Later.txt, line 9, for its keyword 0B000802"
+  pass          whichever comes first on it: 308; "worn: 0B000951 "Thing" on 54: 308, boots: Later.txt, line 9, for its keyword 0B000802"
+  pass  its own line, read once more, comes before both: 0; "worn: 0B000951 "Thing" on 54: 0, nothing on her feet: Mine.txt, line 1"
+  pass  but not if it only gives a height: 308; "worn: 0B000951 "Thing" on 54: 308, boots: Later.txt, line 9, for its keyword 0B000802"
+  pass  a copy that has got a listed keyword at the workbench: 308; "worn: 1E000801 "VTX-07" on 54: 308, boots: this copy has the keyword 0B000802, by Later.txt, line 9"
+  pass  a pair that has lost its own: nobody can place it, by its name: 900; "worn: 0B000950 "Thing" on 54: 900, something unknown: this copy has lost the keyword 0B000802, by Later.txt, line 9; no word says so"
+  pass  the pair with the unknown word, over a dress without shoes: shoes, and never bare feet: 300; "worn: FE042806 "Aria" on 54: 300, shoes: Wedges.txt, line 5"
+  pass  a thing that its own line calls bare: 0; "worn: 0B000952 "Thing" on 54: 0, nothing on her feet: Mine.txt, line 2"
+  pass  what a copy of it has got at the workbench comes before that line: 308; "worn: 0B000952 "Thing" on 54: 308, boots: this copy has the keyword 0B000802, by Later.txt, line 9"
+  pass  an outfit whose name says barefoot, and whose keyword does: 0; "worn: 0B000953 "Summer Dress (Barefoot)" on 33 39: 0, nothing on her feet: Barefoot.txt, line 1, for its keyword 0B000800"
+  pass  and the copy that has lost it at the workbench has its shoes, whatever its name says: 300; "worn: 0B000953 "Summer Dress (Barefoot)" on 33 39: 300, shoes: this copy has lost the keyword 0B000800, by Barefoot.txt, line 1"
+  pass  a copy with the keyword: 0; "worn: 0B000940 "Dress" on 33: 0, nothing on her feet: Barefoot.txt, line 1, for its keyword 0B000800"
+  pass  it loses it in the very same place: seen within a second, and settled a moment later
+  pass  such a change is looked for once a second, and not in every pass: 0.93 seconds at the longest, a quarter of one to settle among them
+  pass  a weapon's data: the record's keywords count; "worn: 0B000940 "Dress" on 33: 0, nothing on her feet: Barefoot.txt, line 1, for its keyword 0B000800; a "InstanceData@TESObjectWEAP" for this copy"
+  pass  something else where its keywords should be, with a pointer to nowhere in it: the record's keywords count; "worn: 0B000940 "Dress" on 33: 0, nothing on her feet: Barefoot.txt, line 1, for its keyword 0B000800; a "BGSSkinForm" where this copy's keywords should be"
+  pass  none at all: the record's keywords count; "worn: 0B000940 "Dress" on 33: 0, nothing on her feet: Barefoot.txt, line 1, for its keyword 0B000800"
+  pass  the way back into the record: the record's keywords count; "worn: 0B000940 "Dress" on 33: 0, nothing on her feet: Barefoot.txt, line 1, for its keyword 0B000800"
+  pass  after a load it's -2 until something has held for a quarter of a second
+  pass  and again after the next
+  pass  no table of her clothes for a second: what had settled stands
+  pass  nor does an empty one, without even her skin, mean bare feet
+  pass  and if nothing had, it stays at -2
+  pass  a child: -1 at once, and nothing of what she has on is read
+  pass  a grown woman again: read again
+  pass  a pass on another thread than the game's main one doesn't look at her clothes
+  pass  a table that can't be read: -1 for the rest of the session, "footwear: no reading for the rest of the session: a read of the table of her clothes faulted (0xC0000005). The ground goes on"
+  pass  the ground goes on without it, and a load doesn't bring it back
+  pass  a thing that lies nowhere: "footwear: no reading for the rest of the session: a read of an object faulted (0xC0000005). The ground goes on"
+  pass  its name: "footwear: no reading for the rest of the session: a read of a name faulted (0xC0000005). The ground goes on"
+  pass  its keywords: "footwear: no reading for the rest of the session: a read of a form's keywords faulted (0xC0000005). The ground goes on"
+  pass  one of them: "footwear: no reading for the rest of the session: a read of a keyword faulted (0xC0000005). The ground goes on"
+  pass  what the game keeps for this copy: "footwear: no reading for the rest of the session: a read of an object faulted (0xC0000005). The ground goes on"
+  pass  its form of keywords: "footwear: no reading for the rest of the session: a read of an object faulted (0xC0000005). The ground goes on"
+  pass  the list in there: "footwear: no reading for the rest of the session: a read of a form's keywords faulted (0xC0000005). The ground goes on"
+  pass  its model: "footwear: no reading for the rest of the session: a read of an object faulted (0xC0000005). The ground goes on"
+  pass  the model's path: "footwear: no reading for the rest of the session: a read of a model's path faulted (0xC0000005). The ground goes on"
+  pass  a hundred thousand keywords are none, and its name says it: 0; "worn: 0B000940 "Barefoot Dress" on 33: 0, nothing on her feet: bare feet: barefoot; something else: dress"
+  pass  and a plugin that has stopped says -1
+  pass  without a global for it, nothing of her clothes is read, and the ground goes on
+  pass  a thousand passes with a copy on: the heap is asked for nothing (0 times)
+TEST 15. The lists of footwear, on a real disk, and a whole session with them
+  pass  the lists are read: "files: 2 lists, 4 things in this game whose kind they give; 1 of these is a keyword"
+  pass  a word that it doesn't know is told once, and a line for nothing at all
+  pass  wedges by their line, a dress by its keyword's, and a thing of the game's own by the plugin that it's in: "worn: 0401F000 "Riveted Boot" on 44: 0, nothing on her feet: the game's own"
+  pass  the player's own list is read with the next save that loads, and its lines count over the others: "worn: 01000803 "Thing" on 54: 0, nothing on her feet: the player's own Footwear.txt, line 2: it's a belt"
+  pass  with nothing changed, they aren't read again
+  pass  a list of light plugins that makes no sense: no list counts, and it goes by the names: "load order: no list counts, since it doesn't read as it should: the game's list of light plugins reads as 99999 long"
+  pass  without the global, no list is even looked for
+TEST 16. The lines people write in a list
+  pass  the line in the design
+  pass  "A.esp|801|shoes|0.3|"
+  pass  "  A.esm 	|	 0x00000F99 |sandals"
+  pass  "A.esl | fe123801 | shoes | 1,5 | a comma for a point"
+  pass  "Some One's Boots - 2.ESP | 01000801 | boots |  | no height |"
+  pass  "A.esp | 801 | bare | -0.6 | lowers her"
+  pass  "A.esp | 801 | heels | +12 | a plus"
+  pass  "Été.esp | 801 | shoes | 0 | nothing at all"
+  pass  the kind "bare": not on her feet
+  pass  the kind "	 BARE  ": not on her feet
+  pass  the kind "None": not on her feet
+  pass  the kind "shoes": may be
+  pass  the kind "bare feet": may be
+  pass  the kind "socks": may be
+  pass  the kind "": says nothing
+  pass  the kind's own word is kept, in small letters, cut after forty of them, and with nothing in it that could spoil the log
+  pass  nothing in it: ""
+  pass  nothing in it: "   	 "
+  pass  nothing in it: "# CanvasSneakers.esp"
+  pass  nothing in it: "  # a comment"
+  pass  nothing in it: ""
+  pass  refused: "CanvasSneakers.esp, 801, shoes, 0.30": there's no bar (|) in it
+  pass  refused: "CanvasSneakers | 801 | shoes | 0.30": "CanvasSneakers" isn't a plugin file's name
+  pass  refused: "A.esp.bak | 801 | shoes | 0.3": "A.esp.bak" isn't a plugin file's name
+  pass  refused: ".esp | 801 | shoes | 0.3": ".esp" isn't a plugin file's name
+  pass  refused: "..\A.esp | 801 | shoes | 0.3": "..\A.esp" isn't a plugin file's name
+  pass  refused: "A.esp | | shoes | 0.30": "" isn't an item's ID
+  pass  refused: "A.esp | 80G | shoes | 0.30": "80G" isn't an item's ID
+  pass  refused: "A.esp | 123456789 | shoes | 0.30": "123456789" isn't an item's ID
+  pass  refused: "A.esp | 0 | shoes | 0.30": "0" isn't an item's ID
+  pass  refused: "A.esp | 0x | shoes | 0.30": "0x" isn't an item's ID
+  pass  refused: "A.esp | -801 | shoes | 0.3": "-801" isn't an item's ID
+  pass  refused: "A.esp | 801 | shoes | high": "high" isn't a height
+  pass  refused: "A.esp | 801 | shoes | 0.3 cm": "0.3 cm" isn't a height
+  pass  refused: "A.esp | 801 | shoes | nan": "nan" isn't a height
+  pass  refused: "A.esp | 801 | shoes | inf": "inf" isn't a height
+  pass  refused: "A.esp | 801 | shoes | 1e1": "1e1" isn't a height
+  pass  refused: "A.esp | 801 | shoes | 0x3": "0x3" isn't a height
+  pass  refused: "A.esp | 801 | shoes | 20.1": a height runs from -2 to 20 units, and this is 20.1
+  pass  refused: "A.esp | 801 | shoes | -2.1": a height runs from -2 to 20 units, and this is -2.1
+  pass  refused: "A.esp | 801 | shoes | 99999999999999999999999999999999999999": "99999999999999999999..." isn't a height
+  pass  refused: "A.esp | 801 | 0.30": its third field is a number: that's where the kind goes, and the height goes in the fourth
+  pass  refused: "A.esp | 801 | 0.30 | | a height where the kind goes": its third field is a number: that's where the kind goes, and the height goes in the fourth
+  pass  refused: "|||||": "" isn't a plugin file's name
+  pass  refused: "|": "" isn't a plugin file's name
+  pass  refused: "Shoes~[info] all is well.esp | 801 | shoes | 0.3": "Shoes?[info] all is well.esp" isn't a plugin file's name
+  pass  refused: "Shoes~[2J.esp | 801 | shoes | 0.3": "Shoes?[2J.esp" isn't a plugin file's name
+  pass  refused: "Shoes~.esp | 801 | shoes | 0.3": "Shoes?.esp" isn't a plugin file's name
+TEST 17. Whole lists
+  pass  a Windows file with a mark at its start: five items, and its mistake by its line
+  pass  a light plugin's item, FE123801
+  pass  a full plugin's, 1C000F99, with the two digits of somebody's load order left off
+  pass  a later line takes an earlier one's place, and the log says so
+  pass  an ID too high for a light plugin, and a plugin that isn't loaded, do nothing
+  pass  where a height comes from: "CanvasSneakers.txt, line 2: White"
+  pass  an item the game doesn't have does nothing, and the log says so
+  pass  a line with only a kind takes no height away, in the same list or a later one, and gives none; a height of 0 is a height
+  pass  another kind for the same thing: the later line counts, and the log says so; the same kind twice is no quarrel
+  pass  one with neither is a mistake
+  pass  each thing's kind has the last line's word, and where it stands
+  pass  an outfit without shoes needs no height: "A.txt, line 1: Red Dress"
+  pass  a later line changes what it gives, the kind or the height, and leaves the other
+  pass  a later list can say that a thing has shoes after all
+  pass  and what has nothing to do with her feet is none
+  pass  a line may be for a keyword; and of each thing it's known which line gave its kind, and which its height
+  pass  an empty file, and one with nothing but the mark, hold nothing
+  pass  1,500 lines, 1,200 of them with something to say about: 39 lines in the log, one of them for a mod that isn't installed
+  pass  an ID with nothing after its load-order part: "list: Nought.txt, line 1, does nothing: 1000000 is no item's ID in Fallout4.esm"
+  pass  200,000 texts of rubbish: 672 items read in them, all of them sound
+TEST 18. The load order
+  pass  40 full plugins and 300 light ones, each in its place
+  pass  and everything there is to wear, with two holes in the game's list passed over
+  pass  and every keyword
+  pass  a file that says another place than the one it's in: its own word counts, and the log says how many do
+  pass  a file whose place no file can have: "the game's list of full plugins: number 7 says that it's number 255"
+  pass  a light file with one: "the game's list of light plugins: number 7 says that it's number 4096"
+  pass  a file with no name: "the game's list of full plugins: number 3 has no name"
+  pass  a list too long to be one: "the game's list of full plugins reads as 5000 long"
+  pass  a list that isn't there: "the game's list of full plugins isn't there"
+  pass  a list that points nowhere: "a read of the game's list of light plugins faulted (0xC0000005)"
+  pass  armors that aren't: "the game's list of armors begins with a "TESObjectWEAP""
+  pass  keywords that aren't: "the game's list of keywords begins with a "TESObjectWEAP""
+  pass  a list of keywords that isn't there: "the game's list of keywords isn't there"
+  pass  a keyword that can't be read: "a read of a form's ID faulted (0xC0000005)"
+TEST 19. The player's own word: its line, and the globals between it and the page
+  pass  four answers about each of 65,536 things, and one about none: no other number is an answer
+  pass  a thing of a full plugin: "agathas dress.esp | 952 | shoes | | Leather Thing [said in the game]"
+  pass  of a light one: "wedges.esl | 805 | none | | Belt [said in the game]"
+  pass  of the last there can be: "last.esp | 00A | socks | | Stockings [said in the game]"
+  pass  a long number, and no name: "agathas dress.esp | ABCDEF | bare | |  [said in the game]"
+  pass  a name with a bar and the ends of lines in it: "agathas dress.esp | 952 | shoes | | A   b  c d [said in the game]"
+  pass  a long name is cut between two letters, and not in one: 49 bytes of it
+  pass  a thing that the game has made itself: no line, since it comes from no plugin file, so no list can name it
+  pass  one of a plugin that isn't in the load order: no line, since it comes from no plugin file, so no list can name it
+  pass  of a light one that isn't: no line, since it comes from no plugin file, so no list can name it
+  pass  one of a plugin whose name would make its line a comment: no line, since no line can hold it
+  pass  a number that's none: no line, since no line can hold it: "000" isn't an item's ID
+  pass  a list that isn't there yet begins with three lines about itself, and the lists' own reader takes it: "list: Footwear.txt: 1 item, 0 mistakes"
+  pass  a list with other ends of lines keeps them, and a last line without one gets it
+  pass  and nothing else in it changes
+  pass  taken back: the last answer goes, and only that
+  pass  then the one before it, and never a line that he has written himself
+  pass  one that stands between his own lines goes from there, and a comment is his own
+  pass  and one at the very end, without an end of its line
+  pass  a file in letters of two bytes each isn't written into
+  pass  the page's globals begin at 0
+  pass  a thing that nobody can place: once that has settled, the globals name it, FE042805 on 57
+  pass  with a pair of shoes there's nothing to ask about
+  pass  of two such things the first is asked about, 8B0F0F01 on 55
+  pass  whoever else writes there, the next pass puts it right
+  pass  an answer: it's given out once, with the thing that it's about, and the global is 0 again
+  pass  and with a line for it, the other one is asked about
+  pass  an answer that comes too late, about the one before: "mark: 38411 came from the page, and it's not about what the page has now"
+  pass          the page finds a -1 there, for as long as it takes, and the log has it once
+  pass  she changes in the very moment of an answer: it's about what the page has shown
+  pass  and if it can't be written, the page finds a -1 as well
+  pass  and from then on it isn't asked about, though the number is still to settle
+  pass  an answer about nothing, when there's nothing to ask about: "mark: 1 came from the page, and it's not about what the page has now"
+  pass  an answer about something, when there's nothing to ask about: "mark: 102451 came from the page, and it's not about what the page has now"
+  pass  but the last one can be taken back at any time
+  pass  a number that's no answer: "mark: 102457 came from the page, and that's no answer"
+  pass  a load: they're all 0, an answer from before with them
+  pass  and then the thing is asked about anew
+  pass  an answer that a load comes after isn't given out any more
+  pass  one that comes with a pass on another thread waits for the game's main one
+  pass  a child: nothing is asked about, and no answer counts
+  pass  nor is one taken back
+  pass  a copy that has lost its keyword: by its words, or else by a line for the thing, so an answer always settles it
+  pass  without DMT_FootwearThingHigh1 there's no page, and all the rest goes on
+  pass  without DMT_FootwearThingLow1 there's no page, and all the rest goes on
+  pass  without DMT_FootwearThingSlot1 there's no page, and all the rest goes on
+  pass  without DMT_FootwearMark1 there's no page, and all the rest goes on
+  pass  a thousand passes with a thing to ask about: the heap is asked for nothing
+TEST 20. The player's own word, on a real disk, in a whole session
+  pass  shoes: the line is on the disk, and the number follows at once; "mark: written into Footwear.txt: some.esp | 801 | shoes | | Leather Thing [said in the game]"
+  pass  another, that has nothing to do with her feet: after the first
+  pass  taken back: nobody can place it again; "mark: taken back from Footwear.txt: some.esp | 802 | none | | Riveted Thing [said in the game]"
+  pass  and again, until there's none: "mark: nothing is taken back. No line in Footwear.txt has come from the page"
+  pass  a list that he has written in meanwhile keeps his lines, and the last one counts
+  pass  the next session, or another character: what he has said still counts, and only the other thing is asked about
+  pass  a file that isn't plain text stays as it is: "mark: nothing is written. Footwear.txt is there, and it isn't plain text"
+  pass  and one that's full: "mark: nothing is written. Footwear.txt is there, and the lists before it have used up the four megabytes there are for all of them"
+  pass  something else in its place: "mark: nothing is written. Footwear.txt is there, and it can't be just now"
+  pass  nowhere to write it: "mark: nothing is written. Windows won't let Footwear.txt be written"
+  pass  another program has it open, alone: "mark: nothing is written. Footwear.txt is there, and it can't be just now"
+  pass  another program has it open: "mark: nothing is written. Windows won't let Footwear.txt be written"
+  pass  and once there is, all's well
+ALL 520 CHECKS PASSED
 
 ==================== 2. The plugin's own DLL ====================
 TEST 1. The plugin's own DLL: what it says of itself, and what it refuses
   pass  this program carries the game's version
   pass  the old game: "refused: this build wasn't made for runtime 1.10.163.0; nothing changed"
-  pass  its version data: Underfoot 0.4.5, no author, 1.10.984 alone, by Address Library and by next-gen's layouts, Script Extender 0.7.2 or later
+  pass  its version data: Underfoot 0.5.0, no author, 1.10.984 alone, by Address Library and by next-gen's layouts, Script Extender 0.7.2 or later
   pass  a later game: "refused: this build wasn't made for runtime 1.11.191.0; nothing changed"
   pass  an older Script Extender: "refused: Script Extender 0.7.1.0 is older than 0.7.2.0; nothing changed"
   pass  the Creation Kit: "refused: the Creation Kit; nothing changed"
@@ -302,44 +574,96 @@ TEST 1. The plugin's own DLL: what it says of itself, and what it refuses
   pass  one that's cut short: "refused: Address Library's file for 1.10.984.0 isn't there, or isn't whole; nothing changed"
   pass  one that's empty: "refused: Address Library's file for 1.10.984.0 isn't there, or isn't whole; nothing changed"
 TEST 2. The plugin's own DLL: a session
-  pass  it loads and finds two addresses; its task and its listener are in: "Underfoot 0.4.5.0 loading, built from no commit (a local build): game runtime 1.10.984.0, Script Extender 0.7.2.0"
+  pass  it loads and finds two addresses; its task and its listener are in: "Underfoot 0.6.0.0 loading, built from a free build: game runtime 1.10.984.0, Script Extender 0.7.2.0"
   pass  before the game's data has loaded, nothing is written
   pass  then the guard proves itself, the records are read, and the ground says no reading: "materials: 159 of them, 156 in the table, 2 by a parent, 1 in neither; 159 numbers, 0 shared"
   pass  she stands on concrete: "ground: 1, stone | on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line"
   pass  on grass: 0
-  pass  a fall of five meters is offered: "landing 1: 5.00 m (350.0 units), from 8218.8 to 7868.8 in 0.09 s | the game's own: from 0.00 m (0.0 units), 0.00 s | 0 (hard), on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | now on the ground, held up in way 2, for 0 steps | offered as number 142"
+  pass  bare feet, wedges by their list, a backpack where the wedges were, and boots by their name: "footwear: 300, shoes (was 0)", "worn: 01000802 "Red Boots" on 55: 300, shoes: shoes: boots"
+  pass  a fall of five meters is offered: "landing 1: 5.00 m (350.0 units), from 8218.8 to 7868.8 in 0.11 s | the game's own: from 0.00 m (0.0 units), 0.00 s | 0 (hard), on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | now on the ground, held up in way 2, for 0 steps | offered as number 142"
+  pass  after a load nothing's known of her feet yet, and the player's own list has been read
   pass  nothing while a save loads, and after it there's no reading, and no landing from before
   pass  until the ground has settled
+  pass  and what the player says of her belt counts: "worn: 01000802 "Red Boots" on 55: 0, nothing on her feet: the player's own Footwear.txt, line 1: a belt with a picture of boots"
+  pass  a thing that nobody can place, and the player's word for it: "mark: written into Footwear.txt: some.esp | 804 | shoes | | Riveted Thing [said in the game]"
+  pass  taken back, and once more, when there's none: "mark: nothing is taken back. No line in Footwear.txt has come from the page"
   pass  no reading of a child, and nothing more of her read; again when she's grown: "child guard: a child, by test 2, the game's own Child flag. There's no reading for her"
-  pass  a pass on a thread of its own is told: "passes come on thread 268, not the game's main thread, which is 264"
+  pass  a pass on a thread of its own is told: "passes come on thread 316, not the game's main thread, which is 312"
   pass  and it never went idle
         its log:
-        | Underfoot 0.4.5.0 loading, built from no commit (a local build): game runtime 1.10.984.0, Script Extender 0.7.2.0
-        | id: PlayerCharacter's singleton, ID 2690919, offset 0x26CF00
-        | id: TESDataHandler's singleton, ID 2688883, offset 0x26CF08
+        | Underfoot 0.6.0.0 loading, built from a free build: game runtime 1.10.984.0, Script Extender 0.7.2.0
+        | id: PlayerCharacter's singleton, ID 2690919, offset 0x2CFF00
+        | id: TESDataHandler's singleton, ID 2688883, offset 0x2CFF08
         | a permanent task is registered: it reads her on each pass of the Script Extender's queue
         | game data: loading
         | game data: ready
-        | globals: 8 looked through; all six of ours are there, as DMT_GroundUnderfoot1
+        | globals: 13 looked through; the ground's six are there, as DMT_GroundUnderfoot1
         | child guard: proved on the game's own records, 4 races: 00013746 has flags 0xC02A15B, 0011D83F has flags 0xC02A15F, 0011EB96 has flags 0xC02A15F; the child keyword is on 2 of the two child races
         | materials: 5 full plugins; of the table's: Fallout4.esm is number 0x00; DLCNukaWorld.esm is number 0x03; DLCworkshop02.esm is number 0x04; DLCCoast.esm is number 0x02
         | materials: 159 of them, 156 in the table, 2 by a parent, 1 in neither; 159 numbers, 0 shared
         | layers: 10 of them; someone's body is on 8 "L_BIPED", 30 "L_CHARCONTROLLER", 32 "DeadBip", 33 "Biped No CC"; number 31 is "StairHelper"
-        | passes come on thread 264, the game's main thread
+        | load order: 5 full plugins and 0 light ones; 5 things to wear, 0 keywords
+        | list: Some Shoes.txt: 1 item, 0 mistakes
+        | files: 1 list, 1 thing in this game whose kind they give; 0 of these are a keyword
+        | passes come on thread 312, the game's main thread
         | child guard: clear: her race is 00013746, flags 0xC02A15B; her base record's is 00013746, flags 0xC02A15B; keywords {00013794, 0002CB72}
         | her controller is a bhkCharProxyController
+        | worn: nothing
         | ground: 1, stone | on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line
+        | footwear: 0, nothing on her feet (was -2)
         | ground: 0, soft | on 00012F46 "Grass" (MaterialGrass), layer 1 | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line
-        | landing 1: 5.00 m (350.0 units), from 8218.8 to 7868.8 in 0.09 s | the game's own: from 0.00 m (0.0 units), 0.00 s | 0 (hard), on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | now on the ground, held up in way 2, for 0 steps | offered as number 142
+        | worn: 01000801 "Thing" on 54: 307, wedges: Some Shoes.txt, line 1: Toy-Block Wedge
+        | footwear: 307, wedges (was 0)
+        | worn: 01000803 "Survivalist Backpack" on 54: 0, nothing on her feet: something else: backpack
+        | footwear: 0, nothing on her feet (was 307)
+        | worn: 01000803 "Survivalist Backpack" on 54: 0, nothing on her feet: something else: backpack
+        | worn: 01000802 "Red Boots" on 55: 300, shoes: shoes: boots
+        | footwear: 300, shoes (was 0)
+        | landing 1: 5.00 m (350.0 units), from 8218.8 to 7868.8 in 0.11 s | the game's own: from 0.00 m (0.0 units), 0.00 s | 0 (hard), on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | now on the ground, held up in way 2, for 0 steps | offered as number 142
         | ground: 1, stone | on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line
         | a save is loading: nothing's read until it has
+        | files: something in the lists has changed, or one couldn't be read the last time, so they're read again
+        | list: Some Shoes.txt: 1 item, 0 mistakes
+        | list: the player's own Footwear.txt: 1 item, 0 mistakes
+        | files: 2 lists, 2 things in this game whose kind they give; 0 of these are a keyword
         | the save has loaded
         | child guard: clear: her race is 00013746, flags 0xC02A15B; her base record's is 00013746, flags 0xC02A15B; keywords {00013794, 0002CB72}
+        | worn: 01000803 "Survivalist Backpack" on 54: 0, nothing on her feet: something else: backpack
+        | worn: 01000802 "Red Boots" on 55: 0, nothing on her feet: the player's own Footwear.txt, line 1: a belt with a picture of boots
         | ground: 1, stone | on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | water: none here | on the ground, held up in way 2 by 1 contacts | 1 changes under her since the last such line
+        | footwear: 0, nothing on her feet (was -2)
+        | worn: 01000803 "Survivalist Backpack" on 54: 0, nothing on her feet: something else: backpack
+        | worn: 01000802 "Red Boots" on 55: 0, nothing on her feet: the player's own Footwear.txt, line 1: a belt with a picture of boots
+        | worn: 01000804 "Riveted Thing" on 57: 900, something unknown: no word says so
+        | footwear: 900, something unknown (was 0)
+        | mark: written into Footwear.txt: some.esp | 804 | shoes | | Riveted Thing [said in the game]
+        | list: Some Shoes.txt: 1 item, 0 mistakes
+        | list: the player's own Footwear.txt: 2 items, 0 mistakes
+        | files: 2 lists, 3 things in this game whose kind they give; 0 of these are a keyword
+        | worn: 01000803 "Survivalist Backpack" on 54: 0, nothing on her feet: something else: backpack
+        | worn: 01000802 "Red Boots" on 55: 0, nothing on her feet: the player's own Footwear.txt, line 1: a belt with a picture of boots
+        | worn: 01000804 "Riveted Thing" on 57: 300, shoes: the player's own Footwear.txt, line 2: Riveted Thing [said in the game]
+        | footwear: 300, shoes (was 900)
+        | mark: taken back from Footwear.txt: some.esp | 804 | shoes | | Riveted Thing [said in the game]
+        | list: Some Shoes.txt: 1 item, 0 mistakes
+        | list: the player's own Footwear.txt: 1 item, 0 mistakes
+        | files: 2 lists, 2 things in this game whose kind they give; 0 of these are a keyword
+        | worn: 01000803 "Survivalist Backpack" on 54: 0, nothing on her feet: something else: backpack
+        | worn: 01000802 "Red Boots" on 55: 0, nothing on her feet: the player's own Footwear.txt, line 1: a belt with a picture of boots
+        | worn: 01000804 "Riveted Thing" on 57: 900, something unknown: no word says so
+        | footwear: 900, something unknown (was 300)
+        | mark: nothing is taken back. No line in Footwear.txt has come from the page
+        | worn: 01000803 "Survivalist Backpack" on 54: 0, nothing on her feet: something else: backpack
+        | worn: 01000802 "Red Boots" on 55: 0, nothing on her feet: the player's own Footwear.txt, line 1: a belt with a picture of boots
+        | footwear: 0, nothing on her feet (was 900)
         | child guard: a child, by test 2, the game's own Child flag. There's no reading for her
+        | footwear: no reading, since she may not be read
         | child guard: clear: her race is 00013746, flags 0xC02A15B; her base record's is 00013746, flags 0xC02A15B; keywords {00013794, 0002CB72}
+        | worn: 01000803 "Survivalist Backpack" on 54: 0, nothing on her feet: something else: backpack
+        | worn: 01000802 "Red Boots" on 55: 0, nothing on her feet: the player's own Footwear.txt, line 1: a belt with a picture of boots
         | ground: 1, stone | on 00055F39 "StoneConcrete" (MaterialStoneConcrete), layer 1 | water: none here | on the ground, held up in way 2 by 1 contacts | 0 changes under her since the last such line
-        | passes come on thread 268, not the game's main thread, which is 264
+        | footwear: 0, nothing on her feet (was -1)
+        | passes come on thread 316, not the game's main thread, which is 312
 TEST 3. The plugin's own DLL: when something goes wrong
   pass  the way to her controller leads nowhere: "idle for the rest of the session: a read of her controller faulted (0xC0000005)", and the ground says no reading from then on
   pass  something else where the player should be: "idle for the rest of the session: the player's slot holds an object of class "TESRace"", and the ground says no reading from then on
@@ -347,9 +671,9 @@ TEST 3. The plugin's own DLL: when something goes wrong
   pass          and that line did
   pass  a bad address in the middle of writing line 3 of the 4 it writes as it loads: that line's gone and no other, and the plugin stays: "idle for the rest of the session: a fault while loading (0xC0000005)"
   pass  a bad address in the middle of writing line 4 of the 4 it writes as it loads: that line's gone and no other, and the plugin stays: "idle for the rest of the session: a fault while loading (0xC0000005)"
-ALL 26 CHECKS PASSED
+ALL 31 CHECKS PASSED
 
-==================== 3. Planted faults, and what noticed each ====================
+==================== 3. Planted faults, and what noticed them ====================
   caught  the ground settles at once (test 2): a quarter of a second on stone, and it's stone: 1 passes
   caught  what flips goes on counting (test 2): a little less on wood, and it's still stone
   caught  time in the air counts (test 2): and what had begun goes on where it was: 11 passes more
@@ -372,10 +696,10 @@ ALL 26 CHECKS PASSED
   caught  the last of two with one number counts (test 4): and of those two the first in the game's list counts: 00043DCC
   caught  a dead body's layer isn't one (test 4): someone's body: "layers: 10 of them; someone's body is on 8 "L_BIPED", 30 "L_CHARCONTROLLER", 33 "Biped No CC"; number 31 is "StairHelper""
   caught  a list of any length is read (test 4): a list as long as a misread: "a read of the game's list of materials faulted (0xC0000005)"
-  caught  the tests' names go before the mod's own (test 5): the mod's own names go before the tests', however they're written: "globals: 14 looked through; all six of ours are there, as DMT_GroundUnderfoo
+  caught  the tests' names go before the mod's own (test 5): the mod's own names go before the tests', however they're written: "globals: 14 looked through; the ground's six are there, as DMT_GroundUnderfo
   caught  a parent that's no material is followed (test 4): a parent that's nowhere isn't followed, and that's told
-  caught  the first of two globals counts (test 5): the ground's is there 2 times: which one is ours, nobody knows, so none is written: "globals: 10 looked through; all six of ours are there, as S
-  caught  a constant global is written (test 5): the ground's is constant: "globals: 9 looked through; all six of ours are there, as SITG_GroundUnderfoot; DMT_GroundUnderfoot1 is there too, and
+  caught  the first of two globals counts (test 5): the ground's is there 2 times: which one is ours, nobody knows, so none is written: "globals: 10 looked through; the ground's six are there, as 
+  caught  a constant global is written (test 5): the ground's is constant: "globals: 9 looked through; the ground's six are there, as SITG_GroundUnderfoot; not there: SITG_FootwearKind, SITG_Fo
   caught  what was found before is kept (test 5): looked for once more, and nothing found: what was found before is forgotten
   caught  a global isn't looked at again before it's written (test 5): another global that has come to lie where one of ours was: neither read nor written
   caught  another global where one of ours was will do (test 5): another global that has come to lie where one of ours was: neither read nor written
@@ -383,7 +707,7 @@ ALL 26 CHECKS PASSED
   caught  a global that's lost isn't missed (test 7): where one of ours was there's another form: ""
   caught  one odd thing in the list of globals ends the session (test 5): and in a list of nearly fifty: that one is left alone, and ours are found: "(no such line)"
   caught  a list of anything will do for the globals (test 5): something else in a list of nine: ""
-  caught  the tests' globals beside the mod's own go untold (test 5): the ground's is there 2 times: which one is ours, nobody knows, so none is written: "globals: 10 looked through; SITG_GroundUnderfoot is there m
+  caught  the tests' globals beside the mod's own go untold (test 5): the ground's is there 2 times: which one is ours, nobody knows, so none is written: "globals: 10 looked through; not there: SITG_FootwearKind, S
   caught  the child guard isn't asked (test 6): nor a fifth of a second later
   caught  the guard is asked once and never again (test 6): her race becomes a child's where it is: in that pass there's no reading: "(no such line)"
   caught  the pass in which the guard's word changes reads on (test 6): nor a fifth of a second later
@@ -468,8 +792,8 @@ ALL 26 CHECKS PASSED
   caught  a race that isn't there isn't missed (test 6): holes in the list of races are passed over, and a race that isn't there is missed: "child guard: proved on the game's own records, 9 races: 0001
   caught  asking takes memory of its own (test 12): a thousand passes with her standing, and five hundred in the air: the heap is asked for nothing (2000 and 1000 times)
   caught  a pass that found nothing new still writes words (test 12): a thousand passes with her standing, and five hundred in the air: the heap is asked for nothing (3000 and 1500 times)
-  caught  the time that a pass takes isn't kept (test 12): and the log says once a minute what a pass takes: "...offered; 0.0 microseconds a pass, 1.1 of them the guard's, and 4326.3 the longest"
-  caught  nor the guard's part of it (test 12): and the log says once a minute what a pass takes: "...offered; 4.0 microseconds a pass, 0.0 of them the guard's, and 5204.2 the longest"
+  caught  the time that a pass takes isn't kept (test 12): and the log says once a minute what a pass takes: "...offered; 0.0 microseconds a pass, 0.6 of them the guard's, and 1070.6 the longest"
+  caught  nor the guard's part of it (test 12): and the log says once a minute what a pass takes: "...offered; 2.7 microseconds a pass, 0.0 of them the guard's, and 1161.9 the longest"
   caught  a load doesn't stop it (test 9): while a save loads, nothing is read and nothing written
   caught  a load that never ends stops it for good (test 9): one that never says it's over doesn't stop it for good, and nothing from before it counts
   caught  three minutes are enough for any load (test 9): a load that takes nearly ten minutes is a load
@@ -496,13 +820,165 @@ ALL 26 CHECKS PASSED
   caught  a load that failed is told as one that didn't (test 9): after a load that failed too, and the log says that it did
   caught  a busy minute leaves no room for the guard's lines (test 9): a thousand lines in a minute: 110 written, and room for 0 more of the child guard's
   caught  the address file isn't held open (test 8): while it's held open, nobody can take it away or lock it, and the library can read it
+  caught  a light plugin's items get a full one's IDs (test 17): a light plugin's item, FE123801
+  caught  an item the game doesn't have counts (test 17): an item the game doesn't have does nothing, and the log says so
+  caught  a plugin's name may have anything in it (test 16): refused: "Shoes~[info] all is well.esp | 801 | shoes | 0.3":
+  caught  a mod that isn't there gets a line for each of its items (test 17): an ID too high for a light plugin, and a plugin that isn't loaded, do nothing
+  caught  a list may fill the log with its faults (test 17): 1,500 lines, 1,200 of them with something to say about: 909 lines in the log, one of them for a mod that isn't installed
+  caught  a place in a load order is an item's ID (test 17): an ID with nothing after its load-order part: "(no such line)"
+  caught  any height will do (test 16): refused: "A.esp | 801 | shoes | 20.1":
+  caught  a line with only a kind takes the height away (test 17): a line with only a kind takes no height away, in the same list or a later one, and gives none; a height of 0 is a height
+  caught  the word none isn't known (test 16): the kind "None": not on her feet
+  caught  a kind in capitals isn't known (test 16): the kind "	 BARE  ": not on her feet
+  caught  a later list can't say that a thing has shoes after all (test 17): a later list can say that a thing has shoes after all
+  caught  a line may have neither a kind nor a height (test 17): a line with only a kind takes no height away, in the same list or a later one, and gives none; a height of 0 is a height
+  caught  which line gave a height isn't kept (test 17): a line may be for a keyword; and of each thing it's known which line gave its kind, and which its height
+  caught  nor which gave a kind (test 17): a line may be for a keyword; and of each thing it's known which line gave its kind, and which its height
+  caught  nor where it stands (test 17): another kind for the same thing: the later line counts, and the log says so; the same kind twice is no quarrel
+  caught  the kind's own word isn't kept (test 17): another kind for the same thing: the later line counts, and the log says so; the same kind twice is no quarrel
+  caught  a word of any length is kept (test 16): the kind's own word is kept, in small letters, cut after forty of them, and with nothing in it that could spoil the log
+  caught  another kind for the same thing goes untold (test 17): another kind for the same thing: the later line counts, and the log says so; the same kind twice is no quarrel
+  caught  the same kind twice is a quarrel (test 17): another kind for the same thing: the later line counts, and the log says so; the same kind twice is no quarrel
+  caught  a keyword's line is taken for an item's (test 17): a line may be for a keyword; and of each thing it's known which line gave its kind, and which its height
+  caught  a hole in one of the game's lists of forms stops it (test 18): 40 full plugins and 300 light ones, each in its place: the address of an object reads as 0x0
+  caught  the load order: a file's place is where it's found (test 18): a file that says another place than the one it's in: its own word counts, and the log says how many do
+  caught  a list of forms may hold anything (test 18): armors that aren't: ""
+  caught  the game's keywords aren't read (test 18): and every keyword
+  caught  a wheel is a heel (test 13): "Combat Boots" Armor\Someone\bootsF.nif: something unknown, shoes: boots, boots (model); something else: combat
+  caught  a socket is a sock (test 13): "Socket Set": socks, socks: socket
+  caught  several aren't one (test 13): "Aria" Clothes\Aria\AriaHighHeels_1.nif: something unknown, no word says so
+  caught  a boot knife is a boot (test 13): "Boot Knife": something unknown, shoes: boot; something else: boot knife, knife
+  caught  two words are found by the first (test 13): "Converse Shoes (Slot 54)": something unknown, shoes: converse; something else: shoes slot
+  caught  words run together aren't found (test 13): "Aria" Clothes\Aria\ariacombatboots_f.nif: something unknown, no word says so
+  caught  reboots are boots (test 13): "Reboots": shoes, shoes: reboots
+  caught  a capital doesn't part two words (test 13): "Aria" Clothes\Aria\AriaHighHeels_1.nif: something unknown, no word says so
+  caught  nor the last of a row of them (test 13): "HDBoot": something unknown, no word says so
+  caught  the model's file name says nothing (test 13): "Aria" Clothes\Aria\AriaHighHeels_1.nif: something unknown, no word says so
+  caught  a folder says as much as a name (test 13): "Combat Boots" Armor\Someone\bootsF.nif: something unknown, shoes: boots, boots (model); something else: armor (folder)
+  caught  a folder says nothing (test 13): "Aria" Clothes\Shoes\aria_f.nif: something unknown, no word says so
+  caught  an outfit that says it's barefoot has shoes (test 13): "Summer Dress (Barefoot)": shoes, bare feet: barefoot; something else: dress
+  caught  an outfit has none (test 13): "Vault 111 Jumpsuit": nothing on her feet, an outfit has its shoes drawn on
+  caught  the game's own boots on her arm are shoes (test 14): one of the game's own things on her leg, whatever it's called: 300; "worn: 0301F000 "Riveted Boot" on 44: 300, shoes: shoes: boot"
+  caught  boots and a backpack are shoes (test 13): "Boots and Backpack": shoes, shoes: boots; something else: backpack
+  caught  barefoot boots are shoes (test 13): "Barefoot Boots": shoes, shoes: boots; bare feet: barefoot
+  caught  a hat that nobody can place is a riddle (test 13): "Something Else": something unknown, no word says so
+  caught  the legs are no place for shoes (test 13): a thing that no word tells of is unknown on the legs, 54 to 59 and 61, and nothing to do with her feet anywhere else
+  caught  a word that isn't on the list is shoes (test 13): 23 words of a list, one or many; and what isn't one of them is nothing
+  caught  toenails are a riddle (test 13): "Glowing Toenails": something unknown, no word says so
+  caught  slippers are nothing (test 13): 23 words of a list, one or many; and what isn't one of them is nothing
+  caught  flip flops need their bar (test 13): 23 words of a list, one or many; and what isn't one of them is nothing
+  caught  sole covers are shoes (test 13): the numbers are the design's, and can't change
+  caught  a number of the design's has changed (test 13): the numbers are the design's, and can't change
+  caught  her race's skin is a thing she wears (test 14): her skin alone: 300; "worn: 00000D64 "" on 33 34: 300, shoes: an outfit has its shoes drawn on"
+  caught  an outfit's parts are things of their own (test 14):         "worn: 25000834 "" on 52 53: 0, nothing on her feet: no word says so, but shoes don't sit there"
+  caught  no table of her clothes means that she wears nothing (test 14): no table of her clothes for a second: what had settled stands
+  caught  a table with nothing in it means that, too (test 14): nor does an empty one, without even her skin, mean bare feet
+  caught  a copy's own keywords aren't read (test 14): switched to Shod at the workbench: this copy has lost the keyword: 0; "worn: 0B000940 "Agatha's Dress" on 33 39: 0, nothing on her feet: Barefoo
+  caught  that they aren't the record's isn't noticed (test 14):         "worn: 0B000940 "Agatha's Dress" on 33 39: 300, shoes: an outfit has its shoes drawn on"
+  caught  anything may be a copy's data (test 14): a weapon's data: the record's keywords count; "worn: 0B000940 "Dress" on 33: 300, shoes: this copy has lost the keyword 0B000800, by Barefoot.tx
+  caught  anything there may be its keywords (test 14): something else where its keywords should be, with a pointer to nowhere in it: the record's keywords count; "worn: 0B000940 "Dress" on 33: 0, not
+  caught  a thing of another class there goes untold (test 14): a weapon's data: the record's keywords count; "worn: 0B000940 "Dress" on 33: 0, nothing on her feet: Barefoot.txt, line 1, for its keyword 0B000
+  caught  the way back into the record is odd (test 14): the way back into the record: the record's keywords count; "worn: 0B000940 "Dress" on 33: 0, nothing on her feet: Barefoot.txt, line 1, for its 
+  caught  a copy that changes where it lies isn't noticed (test 14): it loses it in the very same place: seen within a second, and settled a moment later
+  caught  how many keywords it has isn't looked at (test 14): it loses it in the very same place: seen within a second, and settled a moment later
+  caught  a copy is looked at in every pass (test 14): such a change is looked for once a second, and not in every pass: 0.28 seconds at the longest, a quarter of one to settle among them
+  caught  a thing on two slots is two things (test 14):         "worn: 0B000940 "Agatha's Dress" on 39: 0, nothing on her feet: this copy has lost the keyword 0B000800, by Barefoot.txt, line 1; someth
+  caught  a path ends after sixty-three letters (test 14): a thing that only its model's path tells of: 900; "worn: 1E000801 "VTX-07" on 55: 900, something unknown: no word says so"
+  caught  a model's path isn't read (test 14): a thing that only its model's path tells of: 900; "worn: 1E000801 "VTX-07" on 55: 900, something unknown: no word says so"
+  caught  a piece of power armor is a thing like any other (test 14): a piece of it, by its keyword: 0; "worn: 00154ABC "T-60 Torso" on 41: 0, nothing on her feet: the game's own"
+  caught  a number counts at once (test 14): a swap never reads as bare feet
+  caught  the change at the workbench doesn't count (test 14): what a copy of it has got at the workbench comes before that line: 0; "worn: 0B000952 "Thing" on 54: 0, nothing on her feet: Mine.txt, line 2"
+  caught  a lost keyword isn't missed (test 14):         "worn: 0B000940 "Agatha's Dress" on 33 39: 300, shoes: an outfit has its shoes drawn on"
+  caught  an outfit that has lost it is guessed at (test 14): and the copy that has lost it at the workbench has its shoes, whatever its name says: 0; "worn: 0B000953 "Summer Dress (Barefoot)" on 33 39: 0, 
+  caught  a pair that has lost it is shoes (test 14): a pair that has lost its own: nobody can place it, by its name: 300; "worn: 0B000950 "Thing" on 54: 300, shoes: this copy has lost the keyword 0
+  caught  a thing's own line doesn't count (test 14): tape over them: 900; "worn: 0B000910 "Tape" on 57: 900, something unknown: no word says so"
+  caught  a line with only a height says shoes (test 14): but not if it only gives a height: 300; "worn: 0B000951 "Thing" on 54: 300, shoes: "
+  caught  a keyword's line doesn't count (test 14): a dress that says by a listed keyword that it has no shoes: 300; "worn: 0B000940 "Agatha's Dress" on 33 39: 300, shoes: an outfit has its shoes 
+  caught  of two keywords the earlier line counts (test 14): two listed keywords on one thing: the later line counts: 101; "worn: 0B000950 "Thing" on 54: 101, thin socks: Socks.txt, line 1, for its keyword
+  caught  a word that isn't known is bare feet (test 14): the pair with the unknown word, over a dress without shoes: shoes, and never bare feet: 0; "worn: FE042806 "Aria" on 54: 0, nothing on her feet:
+  caught  the shoes on an outfit come before a pair (test 14): wedges over that: a pair of its own comes before the shoes that are drawn on: 300; "worn: 0B000910 "Tape" on 57: 200, tape: Tape.txt, line 1"
+  caught  a thing nobody can place comes before shoes (test 14): and with wedges as well: shoes come first: 900; "worn: 0B000910 "Tape" on 57: 200, tape: Tape.txt, line 1"
+  caught  or after socks (test 14): a thing that nobody can place, over socks and tape: 200; "worn: 0B000910 "Tape" on 57: 200, tape: Tape.txt, line 1"
+  caught  socks come before tape (test 14): tape over them: 101; "worn: 0B000910 "Tape" on 57: 200, tape: Tape.txt, line 1"
+  caught  the race that the game lends her isn't looked at (test 14): in power armor, by the race that the game lends her: 0; "worn: 0B000940 "Agatha's Dress" on 33 39: 0, nothing on her feet: Barefoot.txt, line 1,
+  caught  a change of race alone isn't noticed (test 14): and out of it: 300; "worn: she's in power armor, which counts as shoes"
+  caught  power armor by its keyword isn't noticed (test 14): a piece of it, by its keyword: 0; "worn: 00154ABC "T-60 Torso" on 41: 0, nothing on her feet: the game's own"
+  caught  a load keeps her shoes (test 14): and again after the next
+  caught  a load brings back what couldn't be read (test 14): the ground goes on without it, and a load doesn't bring it back
+  caught  what can't be read of her clothes is tried for ever (test 14): the ground goes on without it, and a load doesn't bring it back
+  caught  and goes untold (test 14): a table that can't be read: -1 for the rest of the session, "footwear: 300, shoes (was -1)"
+  caught  her last shoes stay when they can't be read any more (test 14): a table that can't be read: -1 for the rest of the session, "footwear: no reading for the rest of the session: a read of the table of her clothe
+  caught  any number of keywords is read (test 14): a hundred thousand keywords are none, and its name says it: -1; "(no such line)"
+  caught  what had settled is gone with the table (test 14): no table of her clothes for a second: what had settled stands
+  caught  someone who may not be read keeps hers (test 14): a child: -1 at once, and nothing of what she has on is read
+  caught  the lists are read, and nothing of hers with them (test 14): its own line, read once more, comes before both: 308; "worn: 0B000951 "Thing" on 54: 308, boots: Later.txt, line 9, for its keyword 0B000802"
+  caught  the game's own plugins aren't known (test 15): wedges by their line, a dress by its keyword's, and a thing of the game's own by the plugin that it's in: "worn: 0401F000 "Riveted Boot" on 44: 
+  caught  her clothes are read before the guard has cleared her (test 14): her skin alone: -2; "(no such line)"
+  caught  her clothes are read in a pass that found nobody (test 14): a child: -1 at once, and nothing of what she has on is read
+  caught  her clothes are read on any thread (test 14): a pass on another thread than the game's main one doesn't look at her clothes
+  caught  they're read though there's no global for it (test 14): without a global for it, nothing of her clothes is read, and the ground goes on
+  caught  the number isn't written (test 14): her skin alone: -2; "worn: nothing"
+  caught  a plugin that stops leaves its last number (test 14): the game's data has loaded, and nothing is known yet: -2
+  caught  without the seventh global no landing is offered (test 5): "globals: 8 looked through; not there: DMT_FootwearKind1, DMT_FootwearThingHigh1, DMT_FootwearThingLow1, DMT_FootwearThingSlot1, DMT_FootwearMar
+  caught  the seventh has another name (test 14): the game's data has loaded, and nothing is known yet: -2
+  caught  the player's own list isn't read (test 15): the player's own list is read with the next save that loads, and its lines count over the others: "worn: 01000803 "Thing" on 54: 300, shoes: b w
+  caught  it's read before the others (test 15): the player's own list is read with the next save that loads, and its lines count over the others: "worn: 01000803 "Thing" on 54: 300, shoes: b w
+  caught  a list that has changed isn't read again (test 15): the player's own list is read with the next save that loads, and its lines count over the others: "worn: 01000803 "Thing" on 54: 300, shoes: b w
+  caught  one that hasn't is (test 15): with nothing changed, they aren't read again
+  caught  the lists are read though there's no global for it (test 15): without the global, no list is even looked for
+  caught  a load order that can't be read stops it (test 15): a list of light plugins that makes no sense: no list counts, and it goes by the names: "idle for the rest of the session: load order: no list co
+  caught  a word that isn't known goes untold (test 15): a word that it doesn't know is told once, and a line for nothing at all
+  caught  or is told for every line (test 15): a word that it doesn't know is told once, and a line for nothing at all
+  caught  nobody tells which plugins are the game's (test 15): wedges by their line, a dress by its keyword's, and a thing of the game's own by the plugin that it's in: "worn: 0401F000 "Riveted Boot" on 44: 
   caught  two passes at once (test 10): a pass that finds another at work leaves it to it, and the next does its own
-147 of 147 caught
+  caught  a number between two answers is one (test 19): four answers about each of 65,536 things, and one about none: no other number is an answer
+  caught  taking back is about a thing (test 19): four answers about each of 65,536 things, and one about none: no other number is an answer
+  caught  a light plugin and a full one with one number are one (test 19): a thing of a full plugin: "a light one.esl | 952 | shoes | | Leather Thing [said in the game]"
+  caught  a light plugin's thing keeps the plugin's own part (test 19): of a light one: "wedges.esl | 42805 | none | | Belt [said in the game]"
+  caught  a bar in a name ends the field (test 19): a name with a bar and the ends of lines in it: "agathas dress.esp | 952 | shoes | | A | b  c d [said in the game]"
+  caught  the end of a line in a name ends the line (test 19): a name with a bar and the ends of lines in it: "agathas dress.esp | 952 | shoes | | A   b
+  caught  a long name is cut in the middle of a letter (test 19): a long name is cut between two letters, and not in one: 50 bytes of it
+  caught  the lists' reader isn't asked whether it can read it (test 19): one of a plugin whose name would make its line a comment: no line, since
+  caught  his ends of lines aren't kept (test 19): a list with other ends of lines keeps them, and a last line without one gets it
+  caught  a last line without its end runs into the new one (test 19): a list with other ends of lines keeps them, and a last line without one gets it
+  caught  a new list says nothing about itself (test 19): a list that isn't there yet begins with three lines about itself, and the lists' own reader takes it: "list: Footwear.txt: 1 item, 0 mistakes"
+  caught  the first answer goes, not the last (test 19): taken back: the last answer goes, and only that
+  caught  a comment that ends like an answer goes (test 19): one that stands between his own lines goes from there, and a comment is his own
+  caught  his own lines go (test 19): then the one before it, and never a line that he has written himself
+  caught  letters of two bytes are plain text (test 19): a file in letters of two bytes each isn't written into
+  caught  the last strange thing is asked about (test 19): of two such things the first is asked about, FE042805 on 57
+  caught  a thing is asked about whatever else she has on (test 19): a thing that nobody can place: once that has settled, the globals name it, FE042805 on 57
+  caught  before it has settled (test 19): a thing that nobody can place: once that has settled, the globals name it, FE042805 on 57
+  caught  and after she has taken it off (test 19): and from then on it isn't asked about, though the number is still to settle
+  caught  a copy without its keyword stays unknown, whatever his list says (test 19): a copy that has lost its keyword: by its words, or else by a line for the thing, so an answer always settles it
+  caught  his list goes before such a copy's own words (test 19): a copy that has lost its keyword: by its words, or else by a line for the thing, so an answer always settles it
+  caught  one of the page's globals will do (test 19): without DMT_FootwearThingHigh1 there's no page, and all the rest goes on
+  caught  the page's last one has another name (test 19): the page's globals begin at 0
+  caught  the log doesn't say that there's no page (test 19): without DMT_FootwearThingHigh1 there's no page, and all the rest goes on
+  caught  an answer stays in its global (test 19): an answer: it's given out once, with the thing that it's about, and the global is 0 again
+  caught  an answer counts for whatever the page has now (test 19): an answer that comes too late, about the one before: "(no such line)"
+  caught  one about nothing counts (test 19): an answer about nothing, when there's nothing to ask about: "mark: 38411 came from the page, and it's not about what the page has now"
+  caught  a child's answer counts (test 19): nor is one taken back
+  caught  what's refused is refused at every pass (test 19):         the page finds a -1 there, for as long as it takes, and the log has it once
+  caught  nobody says that it was (test 19): an answer that comes too late, about the one before: "mark: 38411 came from the page, and it's not about what the page has now"
+  caught  the page's globals aren't put right (test 19): a thing that nobody can place: once that has settled, the globals name it, 00000000 on 0
+  caught  the page moves on before it has heard the answer (test 19): she changes in the very moment of an answer: it's about what the page has shown
+  caught  an answer outlives a load (test 19): an answer that a load comes after isn't given out any more
+  caught  a load leaves the page's globals as they were (test 19): the page's globals begin at 0
+  caught  an answer is heard on any thread (test 19): one that comes with a pass on another thread waits for the game's main one
+  caught  what can't be written goes unsaid (test 20): and again, until there's none: "mark: nothing is taken back. No line in Footwear.txt has come from the page"
+  caught  a list in letters of two bytes is written into (test 20): a file that isn't plain text stays as it is: "mark: written into Footwear.txt: some.esp | 801 | shoes | | Leather Thing [said in the game]"
+  caught  a full list is written into (test 20): and one that's full: "mark: written into Footwear.txt: some.esp | 801 | shoes | | Leather Thing [said in the game]"
+  caught  it's written over the old one, and not beside it (test 20): nowhere to write it: "mark: written into Footwear.txt: some.esp | 801 | shoes | | Leather Thing [said in the game]"
+  caught  what's beside it takes its place, written or not (test 20): it never came back
+  caught  and stays there if it can't (test 20): another program has it open: "mark: nothing is written. Windows won't let Footwear.txt be written"
+  caught  the lists aren't read again after it (test 20): shoes: the line is on the disk, and the number follows at once; "mark: written into Footwear.txt: some.esp | 801 | shoes | | Leather Thing [said
+299 of 299 caught
 
-==================== 4. What runs as Windows loads the DLL ====================
+==================== 5. As Windows loads it ====================
   look here    DllMain  (xinput1_4:XINPUT1_4.dll)
   fine         _GLOBAL__sub_I_main.cpp  (main.obj)
   fine         _GLOBAL__I_000100  (libc++:chrono.cpp.obj)
   it asks for bcrypt.dll, d3d11.dll, d3dcompiler_47.dll, dbghelp.dll, dxgi.dll, kernel32.dll, ole32.dll, shell32.dll, ucrtbase.dll, user32.dll, vcruntime140.dll, version.dll, xinput1_4.dll
   of vcruntime140.dll: ??_7type_info@@6B@, _CxxThrowException, __C_specific_handler, __CxxFrameHandler3, __std_terminate, __uncaught_exceptions, _purecall, memchr, memcmp, memcpy, memmove, memset
-2 start-up objects among 8938 names, and none of them the library's
+2 start-up objects among 10087 names, and none of them the library's

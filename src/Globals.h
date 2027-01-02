@@ -32,9 +32,14 @@ namespace Globals
 		kFallClass,
 		kFallSerial,
 		kFallSeen,   // the scripts' own: the number of the landing they last took
-		kFallFloor   // and how far a fall has to be to be offered
+		kFallFloor,  // and how far a fall has to be to be offered
+		kFootwear,   // the plugin writes it: what she has on her feet (Kinds.h). Without it nothing of her clothes is read
+		kThingHigh,  // and these three: a thing on her that nobody can place, for the page that asks about it. Its ID, in two halves,
+		kThingLow,   // since a global holds no whole number of that size; both are 0 if there's none
+		kThingSlot,  // and the first slot that it takes
+		kMark        // the scripts' own: the player's answer (Marks.h). The plugin puts it back once it has it
 	};
-	inline constexpr std::size_t kCount = 6;
+	inline constexpr std::size_t kCount = 11;
 	[[nodiscard]] constexpr std::size_t Index(Which a_which) noexcept { return static_cast<std::size_t>(a_which); }
 
 	class Shelf
@@ -48,6 +53,7 @@ namespace Globals
 
 		[[nodiscard]] bool Has(Which a_which) const noexcept { return found[Index(a_which)] != 0; }
 		[[nodiscard]] bool HasFalls() const noexcept;  // all five that a landing is offered with
+		[[nodiscard]] bool HasMarks() const noexcept;  // and all four of the page's
 
 		// What it's called, for the log.
 		[[nodiscard]] std::string NameOf(Which a_which) const;

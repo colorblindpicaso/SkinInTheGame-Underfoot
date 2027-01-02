@@ -55,6 +55,22 @@ static int TestDll()
 	}
 	Game::inProgram = true;
 	Scene s;
+	// What she can put on, and two lists of footwear: one by another author, and the player's own.
+	s.Wardrobe();
+	const auto wedges = s.Armor(0x01000801, "Thing"), belt = s.Armor(0x01000802, "Red Boots"), backpack = s.Armor(0x01000803, "Survivalist Backpack"), strange = s.Armor(0x01000804, "Riveted Thing");
+	std::uint32_t pages = 0xFE001910;
+	for (const auto name : { "DMT_FootwearThingHigh1", "DMT_FootwearThingLow1", "DMT_FootwearThingSlot1", "DMT_FootwearMark1" }) {
+		s.Global(name, pages++, 5.0F);
+	}
+	s.Fill();
+	const fs::path lists = plugins / "Footwear", own = logFile.parent_path() / "Footwear.txt";
+	{
+		std::error_code problem;
+		fs::remove_all(lists, problem);
+		fs::remove(own, problem);
+		fs::create_directories(lists);
+		std::ofstream(lists / "Some Shoes.txt", std::ios::binary) << "Some.esp | 801 | wedges | 4.34 | Toy-Block Wedge\r\n";
+	}
 	// The slots, in the data section, and what they lead to.
 	const auto slot = [&](std::size_t a_which) { return s.game.DataEnd() - 0x100 + a_which * 8; };
 	Game::Put(slot(0), s.player);
@@ -145,7 +161,7 @@ static int TestDll()
 			std::memcpy(&layout, data + 0x20C, 4);
 			std::memcpy(&least, data + 0x250, 4);
 		}
-		Check(data && std::string_view(data + 8) == "Underfoot" && data[0x108] == 0 && version == Version(0, 4, 5) && runtimes[0] == nextGen && runtimes[1] == 0 && address == 2 && layout == 2 && least == extender, "its version data: Underfoot 0.4.5, no author, 1.10.984 alone, by Address Library and by next-gen's layouts, Script Extender 0.7.2 or later");
+		Check(data && std::string_view(data + 8) == "Underfoot" && data[0x108] == 0 && version == Version(0, 6, 0) && runtimes[0] == nextGen && runtimes[1] == 0 && address == 2 && layout == 2 && least == extender, "its version data: Underfoot 0.5.0, no author, 1.10.984 alone, by Address Library and by next-gen's layouts, Script Extender 0.7.2 or later");
 	}
 	refused("a later game", Version(1, 11, 191), extender, false, "refused: this build wasn't made for runtime 1.11.191.0; nothing changed");
 	refused("an older Script Extender", nextGen, Version(0, 7, 1), false, "refused: Script Extender 0.7.1.0 is older than 0.7.2.0; nothing changed");
@@ -173,12 +189,24 @@ static int TestDll()
 	play(400ms);
 	Check(s.Value() == 77.0F, "before the game's data has loaded, nothing is written");
 	ready();
-	Check(times("child guard: proved on the game's own records") == 1 && times("materials: 159 of them") == 1 && times("layers: 10 of them") == 1 && times("all six of ours are there") == 1 && s.Value() == -1.0F && s.Value("_FallSerial") == 40.0F, "then the guard proves itself, the records are read, and the ground says no reading: \"" + last("materials: 159") + "\"");
+	Check(times("child guard: proved on the game's own records") == 1 && times("materials: 159 of them") == 1 && times("layers: 10 of them") == 1 && times("the ground's six are there") == 1 && s.Value() == -1.0F && s.Value("_FallSerial") == 40.0F, "then the guard proves itself, the records are read, and the ground says no reading: \"" + last("materials: 159") + "\"");
 	play(400ms);
 	Check(s.Value() == 1.0F, "she stands on concrete: \"" + last("ground: 1") + "\"");
 	s.Stand("MaterialGrass");
 	play(400ms);
 	Check(s.Value() == 0.0F, "on grass: " + std::format("{:g}", s.Value()));
+	// What she has on her feet.
+	const bool bare = s.Feet() == 0.0F && times("files: 1 list, 1 thing in this game whose kind they give") == 1;
+	s.Wear({ 54 }, wedges);
+	play(500ms);
+	const bool listed = s.Feet() == 307.0F;
+	s.Wear({ 54 }, backpack);
+	play(500ms);
+	const bool sack = s.Feet() == 0.0F;
+	s.Wear({ 55 }, belt);
+	play(500ms);
+	Check(bare && listed && sack && s.Feet() == 300.0F, "bare feet, wedges by their list, a backpack where the wedges were, and boots by their name: \"" + last("footwear: 300") + "\", \"" + last("worn: 01000802") + "\"");
+	std::ofstream(own, std::ios::binary) << "Some.esp | 802 | none | | a belt with a picture of boots\r\n";
 	// A fall of five meters, back onto concrete.
 	s.Move(Motion::kInAir);
 	s.On(0, 0, 0);
@@ -198,18 +226,39 @@ static int TestDll()
 	play(400ms);
 	const bool still = s.Value() == 3.0F;
 	Extender::Send(Extender::kPostLoadGame, true);
+	Check(s.Feet() == -2.0F && times("the player's own Footwear.txt: 1 item, 0 mistakes") == 1, "after a load nothing's known of her feet yet, and the player's own list has been read");
 	Check(still && s.Value() == -1.0F && s.Value("_FallSerial") == 8.0F, "nothing while a save loads, and after it there's no reading, and no landing from before");
 	play(400ms);
 	Check(s.Value() == 1.0F, "until the ground has settled");
+	Check(s.Feet() == 0.0F, "and what the player says of her belt counts: \"" + last("worn: 01000802") + "\"");
+	{
+		// The page's answer goes into the player's list on the disk, and out of it again.
+		const auto        text = [&] { std::ifstream in(own, std::ios::binary); return std::string{ std::istreambuf_iterator<char>{ in }, {} }; };
+		const auto        mark = [&](float a_number) { Game::Put(s.ours.at("DMT_FootwearMark1") + Globals::At::kValue, a_number); play(500ms); };
+		const std::string his = text();
+		s.Wear({ 57 }, strange);
+		play(500ms);
+		const bool asked = s.Feet() == 900.0F && s.Feet("DMT_FootwearThingHigh1") == 256.0F && s.Feet("DMT_FootwearThingLow1") == 2052.0F && s.Feet("DMT_FootwearThingSlot1") == 57.0F;
+		mark(20521.0F);
+		Check(asked && s.Feet() == 300.0F && s.Feet("DMT_FootwearMark1") == 0.0F && text() == his + "some.esp | 804 | shoes | | Riveted Thing [said in the game]\r\n" && !fs::exists(own.string() + ".new"), "a thing that nobody can place, and the player's word for it: \"" + last("mark: ") + "\"");
+		mark(9.0F);
+		const bool back = s.Feet() == 900.0F && text() == his;
+		mark(9.0F);
+		Check(back && s.Feet("DMT_FootwearMark1") == -1.0F && text() == his, "taken back, and once more, when there's none: \"" + last("mark: ") + "\"");
+		s.Off({ 57 });
+		play(500ms);
+	}
 	const auto child = s.Race(0x0011D83F, 0x0C02A15F, { 0x00013794, 0x001157E8 });
 	Game::Put(s.player + Guard::At::kRace, child);
 	Game::Put(s.player + At::kProcess, Address{ 0x7FF0000 });  // nowhere: reading it would stop the plugin
+	Game::Put(s.player + Worn::At::kBiped, Address{ 0x7FF0000 });
 	play(1200ms);
-	const bool none = s.Value() == -1.0F && times("child guard: a child, by test 2") == 1 && times("idle") == 0;
+	const bool none = s.Value() == -1.0F && s.Feet() == -1.0F && times("child guard: a child, by test 2") == 1 && times("idle") == 0;
 	Game::Put(s.player + Guard::At::kRace, s.race);
 	Game::Put(s.player + At::kProcess, s.process);
+	Game::Put(s.player + Worn::At::kBiped, s.table);
 	play(400ms);
-	Check(none && s.Value() == 1.0F, "no reading of a child, and nothing more of her read; again when she's grown: \"" + last("child guard: a child") + "\"");
+	Check(none && s.Value() == 1.0F && s.Feet() == 0.0F, "no reading of a child, and nothing more of her read; again when she's grown: \"" + last("child guard: a child") + "\"");
 	{
 		std::thread worker([&] { Extender::RunTask(); });
 		worker.join();
@@ -232,7 +281,7 @@ static int TestDll()
 		a_mend();
 		const auto says = last("idle for the rest of the session");
 		play(400ms);
-		Check(went && worked && says.contains(a_says) && s.Value() == -1.0F, a_what + ": \"" + says + "\", and the ground says no reading from then on");
+		Check(went && worked && says.contains(a_says) && s.Value() == -1.0F && s.Feet() == -1.0F, a_what + ": \"" + says + "\", and the ground says no reading from then on");
 	};
 	stops("the way to her controller leads nowhere", [&] { Game::Put(s.process + At::kMiddleHigh, Address{ 0x7FF0000 }); }, [&] { Game::Put(s.process + At::kMiddleHigh, s.middle); }, "faulted (0xC0000005)");
 	stops("something else where the player should be", [&] { Game::Put(slot(0), s.race); }, [&] { Game::Put(slot(0), s.player); }, "TESRace");
